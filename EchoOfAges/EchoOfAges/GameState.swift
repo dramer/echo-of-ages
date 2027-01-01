@@ -544,7 +544,14 @@ final class GameState: ObservableObject {
     // MARK: Verify (highlights mistakes temporarily)
 
     func verifyPlacement() {
+        guard !isAnimatingCompletion else { return }
         let level = currentLevel
+        // Placing the last glyph normally finishes the level. This covers a board that
+        // was already correct when it was restored.
+        if level.isSolved(playerGrid) {
+            handleLevelComplete()
+            return
+        }
         var mistakes = Set<GridPosition>()
         for row in 0..<level.rows {
             for col in 0..<level.cols {
@@ -1882,6 +1889,7 @@ final class GameState: ObservableObject {
     }
 
     func verifyMayanPlacement() {
+        guard !mayanPendingComplete else { return }
         let wrong = mayanCurrentLevel.incorrectCells(mayanPlayerGrid)
         if wrong.isEmpty && mayanCurrentLevelIndex == 0 && needsKeyGate(for: .maya)
             && !mysteryMarkIsCorrect(for: .maya) {
@@ -1889,7 +1897,7 @@ final class GameState: ObservableObject {
             return
         }
         mayanErrorCells = wrong
-        if wrong.isEmpty {
+        if mayanCurrentLevel.isSolved(mayanPlayerGrid) {
             // Grid is correct and mystery mark check passed — complete the level
             if mayanCurrentLevelIndex == 0 && needsKeyGate(for: .maya) {
                 passKeyGate(for: .maya)
@@ -2056,7 +2064,14 @@ final class GameState: ObservableObject {
         chineseArmedRotation = 0
         HapticFeedback.tap()
         soundManager?.playEffect(.place)
-        if level.isSolved(chinesePlacedPieces) {
+        completeChineseLevelIfSolved()
+    }
+
+    /// Finishes the level when the tray is correctly filled. Called after each placement,
+    /// and by Decipher for a tray that was already full when it was restored.
+    func completeChineseLevelIfSolved() {
+        guard !chinesePendingComplete, !chineseGateMarkError else { return }
+        if chineseCurrentLevel.isSolved(chinesePlacedPieces) {
             if chineseCurrentLevelIndex == 0 {
                 // Level 1 gate: the strip (ᚅ) and hook (≋) marks must land
                 // on adjacent cells. The tray has two valid packings — only one
@@ -2511,6 +2526,8 @@ final class GameState: ObservableObject {
         )
         norseActiveLevel = restoredLevel
         norsePath = save.path.map { GridPosition(row: $0.row, col: $0.col) }
+        // A full path is judged on its last step, so a restored one could never finish
+        if norsePath.count == restoredLevel.totalCells { norsePath = [] }
         norseResetCount = save.resetCount
         lastRestoredDate = save.savedAt
         return save.savedAt
@@ -2609,7 +2626,8 @@ final class GameState: ObservableObject {
                         celticKeyGateAttempts = 0
                         flashMysteryMarkWrong()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                            self.resetCelticGrid()
+                            // The player may have corrected the mark and finished meanwhile
+                            if self.needsKeyGate(for: .celtic) { self.resetCelticGrid() }
                         }
                     } else {
                         flashMysteryMarkWrong()
@@ -2653,7 +2671,7 @@ final class GameState: ObservableObject {
     }
 
     func verifyCelticPlacement() {
-        guard let puzzle = celticCurrentPuzzle else { return }
+        guard let puzzle = celticCurrentPuzzle, !celticPendingComplete else { return }
         let errors = puzzle.errorCells(in: celticPlayerGrid)
         if errors.isEmpty && celticCurrentLevelIndex == 0 && needsKeyGate(for: .celtic)
             && !mysteryMarkIsCorrect(for: .celtic) {
@@ -2662,7 +2680,8 @@ final class GameState: ObservableObject {
                 celticKeyGateAttempts = 0
                 flashMysteryMarkWrong()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                    self.resetCelticGrid()
+                    // The player may have corrected the mark and finished meanwhile
+                    if self.needsKeyGate(for: .celtic) { self.resetCelticGrid() }
                 }
             } else {
                 flashMysteryMarkWrong()
@@ -2670,6 +2689,16 @@ final class GameState: ObservableObject {
             return
         }
         celticErrorCells = errors
+        if puzzle.isSolved(celticPlayerGrid) {
+            // The grid was already correct: the foreign mark was put right afterwards,
+            // or the board was restored.
+            if celticCurrentLevelIndex == 0 && needsKeyGate(for: .celtic) {
+                celticKeyGateAttempts = 0
+                passKeyGate(for: .celtic)
+            }
+            completeCelticLevel()
+            return
+        }
         if !errors.isEmpty {
             currentPuzzleHadDecipherError = true
             HapticFeedback.heavy()

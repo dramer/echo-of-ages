@@ -829,8 +829,7 @@ struct ChineseGameView: View {
             }
         } else {
             HapticFeedback.heavy()
-            // Already solved — GameState detects completion on piece placement,
-            // but Verify acts as a secondary trigger for player confidence.
+            gameState.completeChineseLevelIfSolved()
         }
     }
 

@@ -201,3 +201,175 @@ struct ChinesePuzzleTests {
         #expect(level.isSolved(level.solutionPlacements))
     }
 }
+
+// MARK: - Decipher
+
+/// Placing the last piece normally finishes a level. These cover a board that is already
+/// correct when Decipher is pressed: the foreign mark was put right after the grid was
+/// full, or the board came back from a save.
+@MainActor @Suite(.serialized)
+struct DecipherTests {
+
+    /// Runs with no saved progress, then puts back whatever was there.
+    private func withEmptySaves(_ body: () throws -> Void) rethrows {
+        let defaults = UserDefaults.standard
+        func savedKeys() -> [String] { defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("EOA_") } }
+        let before = savedKeys().map { ($0, defaults.object(forKey: $0)) }
+        savedKeys().forEach(defaults.removeObject)
+        defer {
+            savedKeys().forEach(defaults.removeObject)
+            before.forEach { defaults.set($0.1, forKey: $0.0) }
+        }
+        try body()
+    }
+
+    private func setMark(correct: Bool, for civ: CivilizationID, in game: GameState) throws {
+        let required = try #require(TreeOfLifeKeys.required(by: civ))
+        let choices = TreeOfLifeKeys.choices(for: civ)
+        game.mysteryMarkIndex[civ] = try #require(choices.firstIndex { ($0 == required) == correct })
+    }
+
+    private func solveCeltic(_ game: GameState) throws {
+        let puzzle = try #require(game.celticCurrentPuzzle)
+        game.celticPlayerGrid = puzzle.solution.map { $0.map { OghamGlyph.from(value: $0) } }
+    }
+
+    private func solveMaya(_ game: GameState) {
+        let level = game.mayanCurrentLevel
+        game.mayanPlayerGrid = level.cycles.map { cycle in (0..<level.sequenceLength).map { cycle.symbol(at: $0) } }
+    }
+
+    // MARK: The mark is corrected after the grid is full
+
+    @Test func celticMarkCorrectedAfterTheGridIsFull() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadCelticLevel(0)
+            try solveCeltic(game)
+            try setMark(correct: false, for: .celtic, in: game)
+            game.verifyCelticPlacement()
+            #expect(!game.celticPendingComplete)
+            try setMark(correct: true, for: .celtic, in: game)
+            game.verifyCelticPlacement()
+            #expect(game.celticPendingComplete)
+            #expect(!game.needsKeyGate(for: .celtic))
+        }
+    }
+
+    @Test func mayaMarkCorrectedAfterTheGridIsFull() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadMayanLevel(0)
+            solveMaya(game)
+            try setMark(correct: false, for: .maya, in: game)
+            game.verifyMayanPlacement()
+            #expect(!game.mayanPendingComplete)
+            try setMark(correct: true, for: .maya, in: game)
+            game.verifyMayanPlacement()
+            #expect(game.mayanPendingComplete)
+            #expect(!game.needsKeyGate(for: .maya))
+        }
+    }
+
+    // MARK: A correct board comes back from a save
+
+    @Test func restoredEgyptianBoardCompletes() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadLevel(4)
+            game.playerGrid = game.currentLevel.solution.map { $0.map { Optional($0) } }
+            game.saveEgyptianState()
+            game.loadLevel(4)
+            #expect(game.restoreEgyptianState() != nil)
+            game.verifyPlacement()
+            #expect(game.isAnimatingCompletion)
+        }
+    }
+
+    @Test func restoredNorsePathCanBeWalkedAgain() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadNorseLevel(1)
+            game.norsePath = game.norseCurrentLevel.solution
+            game.saveNorseState()
+            game.loadNorseLevel(1)
+            #expect(game.restoreNorseState() != nil)
+            for step in game.norseCurrentLevel.solution { game.tapNorseCell(at: step) }
+            #expect(game.norseIsAnimatingCompletion)
+        }
+    }
+
+    @Test func restoredSumerianTabletCompletes() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadSumerianLevel(4)
+            game.playerSumerianDecoded = game.sumerianCurrentLevel.solution.map { Optional($0) }
+            game.saveSumerianState()
+            game.loadSumerianLevel(4)
+            #expect(game.restoreSumerianState() != nil)
+            game.verifySumerianPlacement()
+            #expect(game.sumerianUnlockedLevels.contains(5))
+        }
+    }
+
+    @Test(arguments: 0..<5)
+    func restoredMayanBoardCompletes(index: Int) throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadMayanLevel(index)
+            solveMaya(game)
+            game.saveMayanState()
+            game.loadMayanLevel(index)
+            #expect(game.restoreMayanState() != nil)
+            if index == 0 { try setMark(correct: true, for: .maya, in: game) }
+            game.verifyMayanPlacement()
+            #expect(game.mayanPendingComplete)
+        }
+    }
+
+    @Test(arguments: 0..<5)
+    func restoredCelticStoneCompletes(index: Int) throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadCelticLevel(index)
+            try solveCeltic(game)
+            game.saveCelticState()
+            game.loadCelticLevel(index)
+            #expect(game.restoreCelticState() != nil)
+            if index == 0 { try setMark(correct: true, for: .celtic, in: game) }
+            game.verifyCelticPlacement()
+            #expect(game.celticPendingComplete)
+        }
+    }
+
+    @Test(arguments: 0..<5)
+    func restoredChineseTrayCompletes(index: Int) throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadChineseLevel(index)
+            game.chinesePlacedPieces = game.chineseCurrentLevel.solutionPlacements
+            game.saveChineseState()
+            game.loadChineseLevel(index)
+            #expect(game.restoreChineseState() != nil)
+            game.completeChineseLevelIfSolved()
+            #expect(game.chinesePendingComplete)
+        }
+    }
+
+    // MARK: An unfinished board does not complete
+
+    @Test func decipherNeverCompletesAnUnfinishedBoard() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadMayanLevel(1)
+            game.verifyMayanPlacement()
+            #expect(!game.mayanPendingComplete)
+            game.loadCelticLevel(1)
+            game.verifyCelticPlacement()
+            #expect(!game.celticPendingComplete)
+            game.loadChineseLevel(1)
+            game.completeChineseLevelIfSolved()
+            #expect(!game.chinesePendingComplete)
+        }
+    }
+}
