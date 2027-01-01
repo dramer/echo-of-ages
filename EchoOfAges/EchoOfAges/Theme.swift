@@ -92,11 +92,11 @@ enum HapticFeedback {
 
 // MARK: - Toggle Style
 
-struct GreenRedToggleStyle: ToggleStyle {
+struct GreenToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isOn = configuration.isOn
         RoundedRectangle(cornerRadius: 16)
-            .fill(isOn ? Color(red: 0.18, green: 0.60, blue: 0.22) : Color(red: 0.75, green: 0.15, blue: 0.12))
+            .fill(isOn ? Color(red: 0.18, green: 0.60, blue: 0.22) : Color(red: 0.58, green: 0.53, blue: 0.45))
             .frame(width: 56, height: 32)
             .overlay(
                 Circle()

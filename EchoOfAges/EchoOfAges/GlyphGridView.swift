@@ -410,8 +410,8 @@ struct GameView: View {
                 .lineLimit(1)
             // Rule description — changes per puzzle variant
             Text(gameState.currentLevel.variant.ruleDescription)
-                .font(EgyptFont.body(12))
-                .foregroundStyle(Color.goldDark.opacity(0.85))
+                .font(EgyptFont.body(14))
+                .foregroundStyle(Color.papyrus.opacity(0.90))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)

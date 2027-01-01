@@ -1824,7 +1824,7 @@ private struct SettingsJournalContent: View {
                 Spacer()
                 Toggle("", isOn: $gameState.showIntroOnLaunch)
                     .labelsHidden()
-                    .toggleStyle(GreenRedToggleStyle())
+                    .toggleStyle(GreenToggleStyle())
                     .onChange(of: gameState.showIntroOnLaunch) { _, _ in gameState.saveSettings() }
             }
             Spacer(minLength: 4)
@@ -1904,7 +1904,7 @@ private struct SettingsJournalContent: View {
                     }
                 ))
                 .labelsHidden()
-                .toggleStyle(GreenRedToggleStyle())
+                .toggleStyle(GreenToggleStyle())
             }
 
             SectionRule()
@@ -2117,7 +2117,7 @@ private struct SettingsJournalContent: View {
             Spacer()
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .toggleStyle(GreenRedToggleStyle())
+                .toggleStyle(GreenToggleStyle())
         }
     }
 }

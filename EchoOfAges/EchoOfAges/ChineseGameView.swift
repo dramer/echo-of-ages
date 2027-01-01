@@ -660,14 +660,15 @@ struct ChineseGameView: View {
                 .frame(width: side, height: side, alignment: .center)
 
                 Text(piece.name)
-                    .font(.system(size: 14))
-                    .foregroundStyle(isPlaced
-                                     ? Color.stoneDark.opacity(0.50)
-                                     : Color.stoneDark)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.70 : 1))
 
                 Text(piece.meaning)
-                    .font(EgyptFont.body(11))
-                    .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.50 : 0.85))
+                    .font(EgyptFont.bodySemiBold(13))
+                    .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.70 : 1))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: side)
             }
             .padding(.vertical, 10)
             .padding(.horizontal, inset)
@@ -842,13 +843,13 @@ struct ChineseGameView: View {
         }) {
             HStack {
                 Image(systemName: "doc.text")
-                    .font(.system(size: 12))
+                    .font(.system(size: 14, weight: .semibold))
                 Text("Field Inscriptions")
-                    .font(EgyptFont.title(13))
+                    .font(EgyptFont.titleBold(15))
                     .tracking(1)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11))
+                    .font(.system(size: 13, weight: .semibold))
             }
             .foregroundStyle(Color.stoneDark)
             .padding(14)

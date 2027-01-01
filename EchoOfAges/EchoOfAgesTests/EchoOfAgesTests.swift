@@ -356,6 +356,35 @@ struct DecipherTests {
         }
     }
 
+    // MARK: Mistakes are remembered after a relaunch
+
+    @Test func mistakesAreSavedWhenTheLevelIsFinished() throws {
+        try withEmptySaves {
+            let game = GameState()
+            game.loadSumerianLevel(4)
+            let answer = game.sumerianCurrentLevel.solution
+            game.playerSumerianDecoded = answer.reversed().map { Optional($0) }
+            game.verifySumerianPlacement()
+            game.playerSumerianDecoded = answer.map { Optional($0) }
+            game.verifySumerianPlacement()
+
+            game.loadMayanLevel(1)
+            solveMaya(game)
+            let answers = game.mayanPlayerGrid
+            game.mayanPlayerGrid = answers.map { row in
+                row.map { mark in MayanGlyph.allCases.first { $0 != mark } }
+            }
+            game.verifyMayanPlacement()
+            #expect(!game.mayanPendingComplete)
+            game.mayanPlayerGrid = answers
+            game.verifyMayanPlacement()
+
+            let relaunched = GameState()
+            #expect(relaunched.civsWithDecipherErrors == [.sumerian, .maya])
+            #expect(relaunched.sumerianUnlockedLevels == [5])
+        }
+    }
+
     // MARK: An unfinished board does not complete
 
     @Test func decipherNeverCompletesAnUnfinishedBoard() throws {

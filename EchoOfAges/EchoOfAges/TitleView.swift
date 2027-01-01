@@ -130,6 +130,7 @@ struct TitleView: View {
                                 .shadow(color: Color(red: 0.10, green: 0.45, blue: 0.18).opacity(0.5),
                                         radius: 8, x: 0, y: 4)
                         }
+                        .frame(maxWidth: 480)
                     }
                 } else {
                     // First launch — diary centered, Begin button below
@@ -177,10 +178,11 @@ struct TitleView: View {
                                 .shadow(color: Color(red: 0.10, green: 0.45, blue: 0.18).opacity(0.5),
                                         radius: 8, x: 0, y: 4)
                         }
+                        .frame(maxWidth: 480)
                     }
                 }
 
-                Spacer(minLength: 18)
+                Spacer(minLength: isPadDevice ? 36 : 18)
 
                 // Footer
                 Text("𓅱 𓆑 𓏏 𓈖 𓊪")

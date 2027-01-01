@@ -614,6 +614,14 @@ final class GameState: ObservableObject {
             + celticUnlockedLevels.count
     }
 
+    /// Remembers that this civilization had a mistake, which rules out its "perfect"
+    /// achievement. Saved at once: the completion handlers save before they get here.
+    private func recordDecipherErrors(for civ: CivilizationID) {
+        guard currentPuzzleHadDecipherError else { return }
+        civsWithDecipherErrors.insert(civ)
+        saveProgress()
+    }
+
     /// Fires milestone achievements that depend on cross-civilization progress.
     /// Call this at the end of every completion handler, after state is updated.
     private func checkMilestoneAchievements() {
@@ -684,7 +692,7 @@ final class GameState: ObservableObject {
         if currentLevelIndex == Level.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.egyptComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.egyptian) }
+        recordDecipherErrors(for: .egyptian)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if currentLevelIndex == Level.allLevels.count - 1 && !civsWithDecipherErrors.contains(.egyptian) {
             gc.unlock(GameCenterManager.Achievement.perfectEgypt)
@@ -976,7 +984,7 @@ final class GameState: ObservableObject {
         if norseCurrentLevelIndex == PathLevel.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.norseComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.norse) }
+        recordDecipherErrors(for: .norse)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if norseCurrentLevelIndex == PathLevel.allLevels.count - 1 && !civsWithDecipherErrors.contains(.norse) {
             gc.unlock(GameCenterManager.Achievement.perfectNorse)
@@ -1287,7 +1295,7 @@ final class GameState: ObservableObject {
         if sumerianCurrentLevelIndex == 0 && needsKeyGate(for: .sumerian) {
             passKeyGate(for: .sumerian)
         }
-        UserDefaults.standard.set(Array(sumerianUnlockedLevels), forKey: "EOA_sumerianUnlocked")
+        saveProgress()
         // ── Game Center achievements ──────────────────────────────────────────
         let gc = GameCenterManager.shared
         if totalPuzzlesSolved == 1 {
@@ -1296,7 +1304,7 @@ final class GameState: ObservableObject {
         if sumerianCurrentLevelIndex == SumerianLevel.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.sumerianComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.sumerian) }
+        recordDecipherErrors(for: .sumerian)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if sumerianCurrentLevelIndex == SumerianLevel.allLevels.count - 1 && !civsWithDecipherErrors.contains(.sumerian) {
             gc.unlock(GameCenterManager.Achievement.perfectSumerian)
@@ -1959,7 +1967,7 @@ final class GameState: ObservableObject {
         if mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.mayanComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.maya) }
+        recordDecipherErrors(for: .maya)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1 && !civsWithDecipherErrors.contains(.maya) {
             gc.unlock(GameCenterManager.Achievement.perfectMaya)
@@ -2729,7 +2737,7 @@ final class GameState: ObservableObject {
         if celticCurrentLevelIndex == CelticDifficulty.all.count - 1 {
             gc.unlock(GameCenterManager.Achievement.celticComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.celtic) }
+        recordDecipherErrors(for: .celtic)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if celticCurrentLevelIndex == CelticDifficulty.all.count - 1 && !civsWithDecipherErrors.contains(.celtic) {
             gc.unlock(GameCenterManager.Achievement.perfectCeltic)
@@ -2791,6 +2799,7 @@ final class GameState: ObservableObject {
         UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_introEveryLaunch")
         UserDefaults.standard.set(playerName, forKey: "EOA_playerName")
         UserDefaults.standard.set(Array(norseUnlockedLevels), forKey: "EOA_norseUnlocked")
+        UserDefaults.standard.set(Array(sumerianUnlockedLevels), forKey: "EOA_sumerianUnlocked")
         UserDefaults.standard.set(Array(mayanUnlockedLevels), forKey: "EOA_mayanUnlocked")
         UserDefaults.standard.set(Array(chineseUnlockedLevels), forKey: "EOA_chineseUnlocked")
         UserDefaults.standard.set(Array(celticUnlockedLevels),  forKey: "EOA_celticUnlocked")
