@@ -359,7 +359,25 @@ private struct BookPage: View {
     var pages: [DiaryPage] = []
     @EnvironmentObject var gameState: GameState
 
+    @State private var hasMoreBelow = false
+
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var bottomMargin: CGFloat { isPad ? 52 : 36 }
+
+    /// Fades the foot of the page and shows an arrow while there is more to scroll to.
+    private var moreBelowCue: some View {
+        LinearGradient(colors: [Color.paperCream.opacity(0), Color.paperCream],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: 64)
+            .overlay(alignment: .bottom) {
+                Image(systemName: "chevron.compact.down")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Color.inkSepia.opacity(0.75))
+                    .padding(.bottom, 8)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -383,15 +401,28 @@ private struct BookPage: View {
             .cornerRadius(4)
 
             // Page content
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    pageContent
-                        .padding(.leading, isPad ? 48 : 32)
-                        .padding(.trailing, isPad ? 32 : 20)
-                        .padding(.top, isPad ? 32 : 22)
-                        .padding(.bottom, isPad ? 52 : 36)
+            GeometryReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        pageContent
+                            .padding(.leading, isPad ? 48 : 32)
+                            .padding(.trailing, isPad ? 32 : 20)
+                            .padding(.top, isPad ? 32 : 22)
+                            .padding(.bottom, bottomMargin)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GeometryReader { content in
+                        // More than the blank margin is still below the edge of the page
+                        let more = content.frame(in: .named("diaryPage")).maxY - page.size.height > bottomMargin
+                        Color.clear
+                            .onAppear { hasMoreBelow = more }
+                            .onChange(of: more) { _, now in hasMoreBelow = now }
+                    })
                 }
+                .coordinateSpace(name: "diaryPage")
             }
+
+            if hasMoreBelow { moreBelowCue }
 
             // Page number bottom-right
             Text("\(pageNumber)")
@@ -924,12 +955,34 @@ private struct CivilizationsContent: View {
         }
     }
 
+    private func playButton(for civ: Civilization) -> some View {
+        Button {
+            HapticFeedback.tap()
+            gameState.navigateToCivilization(civ.id)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 11))
+                Text("Play")
+                    .font(handFont(13, bold: true))
+            }
+            .foregroundStyle(Color.paperCream)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.inkSepia.opacity(0.85))
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color(red: 0.65, green: 0.50, blue: 0.20).opacity(0.6), lineWidth: 1))
+            )
+        }
+        .accessibilityLabel("Play \(civ.name)")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HandTitle(text: "The Six Civilizations")
             HandBody(text: "Each civilization has five partial tablets written in its own script. Decipher all five to unlock that civilization's row on the Tablet of Mandu.")
-            SectionRule()
-            HandNote(text: "New civilizations unlock as you progress. Complete Egypt first, then Norse and Sumerian open together. Master those and Maya & Celtic appear. Finally: Chinese.", color: Color.inkSepia.opacity(0.65))
             SectionRule()
 
             ForEach(Civilization.all) { civ in
@@ -946,39 +999,16 @@ private struct CivilizationsContent: View {
                         if isDone {
                             Text("✓ complete").font(handFont(12)).foregroundStyle(civ.accentColor)
                         } else if isOpen {
-                            Text("in progress").font(handFont(12)).foregroundStyle(Color.inkRed.opacity(0.7))
+                            playButton(for: civ)
                         } else {
                             Text("🔒 locked").font(handFont(12)).foregroundStyle(Color.inkSepia.opacity(0.30))
                         }
                     }
                     HandNote(text: civ.scriptName + "  ·  " + civ.era, size: 12,
                              color: Color.inkSepia.opacity(isDone ? 0.65 : isOpen ? 0.50 : 0.25))
-                    HandNote(text: tierLabel(for: civ.id), size: 11,
-                             color: isDone ? civ.accentColor.opacity(0.55) : isOpen ? Color.inkSepia.opacity(0.45) : Color.inkSepia.opacity(0.22))
-
-                    // Play button — shown for open, incomplete civilizations
-                    if isOpen && !isDone {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.navigateToCivilization(civ.id)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 11))
-                                Text("Play \(civ.name)")
-                                    .font(handFont(13, bold: true))
-                            }
-                            .foregroundStyle(Color.paperCream)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color.inkSepia.opacity(0.85))
-                                    .overlay(RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color(red: 0.65, green: 0.50, blue: 0.20).opacity(0.6), lineWidth: 1))
-                            )
-                        }
-                        .padding(.top, 4)
+                    // How to unlock it matters only until it is unlocked
+                    if !isDone && !isOpen {
+                        HandNote(text: tierLabel(for: civ.id), size: 11, color: Color.inkSepia.opacity(0.45))
                     }
                 }
                 .padding(.vertical, 4)
@@ -1017,8 +1047,6 @@ private struct CivilizationsContent: View {
                 .padding(.top, 6)
             }
 
-            // Extra space so the China play button doesn't snap off-screen when releasing scroll
-            Spacer(minLength: 80)
         }
     }
 }

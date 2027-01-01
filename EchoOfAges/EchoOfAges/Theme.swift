@@ -187,6 +187,53 @@ extension View {
 
 @MainActor var isPadDevice: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
+// MARK: - Completion Card
+
+/// The card shown when a puzzle is solved. It is only as tall as its content, and the
+/// buttons sit below the scrolling part so they are always in view.
+struct CompletionCard<Content: View, Buttons: View>: View {
+    let fill: Color
+    let border: Color
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let buttons: () -> Buttons
+
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                content()
+                    .padding(24)
+                    .frame(maxWidth: .infinity)
+                    .background(GeometryReader { g in
+                        let height = g.size.height
+                        Color.clear
+                            .onAppear { contentHeight = height }
+                            .onChange(of: height) { _, new in contentHeight = new }
+                    })
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: contentHeight > 0 ? contentHeight : .infinity)
+
+            VStack(spacing: 10) { buttons() }
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+        }
+        .frame(maxWidth: 620)
+        .background(
+            RoundedRectangle(cornerRadius: 20)
+                .fill(fill)
+                .overlay(RoundedRectangle(cornerRadius: 20)
+                    .stroke(border, lineWidth: 1.2))
+        )
+        .shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 8)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
+    }
+}
+
 // MARK: - Acrostic Underline Helper
 
 /// Returns an AttributedString with every occurrence of `letter` (case-insensitive)

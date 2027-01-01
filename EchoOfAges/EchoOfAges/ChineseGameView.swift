@@ -47,7 +47,6 @@ struct ChineseGameView: View {
     private var cellBorder: Color { (Color(hex: "5C3520") ?? Color(red: 0.36, green: 0.21, blue: 0.13)).opacity(0.50) }
     private var warmGold:   Color { Color.goldDark }
     private var vermillion: Color { Color(red: 0.78, green: 0.16, blue: 0.09) }
-    private var inkGrey:    Color { Color.stoneLight }
 
     // MARK: - Body
 
@@ -451,7 +450,7 @@ struct ChineseGameView: View {
             // Piece name character (small, centered)
             Text(piece.name)
                 .font(.system(size: cs * 0.28, weight: .semibold))
-                .foregroundStyle(Color.black.opacity(0.35))
+                .foregroundStyle(Color.black.opacity(0.65))
         }
     }
 
@@ -641,14 +640,12 @@ struct ChineseGameView: View {
                 Text(piece.name)
                     .font(.system(size: 14))
                     .foregroundStyle(isPlaced
-                                     ? inkGrey.opacity(0.50)
-                                     : warmGold.opacity(0.85))
+                                     ? Color.stoneDark.opacity(0.50)
+                                     : Color.stoneDark)
 
                 Text(piece.meaning)
-                    .font(EgyptFont.body(9))
-                    .foregroundStyle(isPlaced
-                                     ? inkGrey.opacity(0.40)
-                                     : inkGrey.opacity(0.70))
+                    .font(EgyptFont.body(11))
+                    .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.50 : 0.85))
             }
             .padding(.vertical, 10)
             .padding(.horizontal, 4)
@@ -832,7 +829,7 @@ struct ChineseGameView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11))
             }
-            .foregroundStyle(warmGold.opacity(0.70))
+            .foregroundStyle(Color.stoneDark)
             .padding(14)
         }
         .buttonStyle(.plain)
@@ -924,23 +921,21 @@ struct ChineseGameView: View {
         let allComplete   = gameState.allSixCivsComplete
         let newCivs       = isLastLevel ? gameState.newlyUnlockedCivs(completingLevel5Of: .chinese) : []
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color.stoneDark, border: Color.goldBright.opacity(0.50)) {
             VStack(spacing: 20) {
-                Spacer(minLength: 20)
-
                 Image(systemName: level.artifactSymbol)
                     .font(.system(size: 60))
-                    .foregroundStyle(warmGold)
-                    .shadow(color: warmGold.opacity(0.55), radius: 14, x: 0, y: 0)
+                    .foregroundStyle(Color.goldBright)
+                    .shadow(color: Color.goldBright.opacity(0.55), radius: 14, x: 0, y: 0)
 
                 VStack(spacing: 8) {
                     Text(isLastLevel && allComplete ? "All Six Keys Gathered" : "Box Complete")
                         .font(EgyptFont.titleBold(26))
-                        .foregroundStyle(warmGold)
+                        .foregroundStyle(Color.goldBright)
                         .tracking(2)
                     Text(level.journalTitle)
                         .font(EgyptFont.bodyItalic(17))
-                        .foregroundStyle(warmGold.opacity(0.75))
+                        .foregroundStyle(Color.goldBright.opacity(0.75))
                 }
 
                 WinnerScene(imageName: "chinese_final",
@@ -958,10 +953,10 @@ struct ChineseGameView: View {
                     // Journal nudge
                     HStack(spacing: 8) {
                         Image(systemName: "book.fill").font(.system(size: 11))
-                            .foregroundStyle(warmGold.opacity(0.60))
+                            .foregroundStyle(Color.goldBright.opacity(0.60))
                         Text("A new entry has been written in your Field Diary.")
                             .font(EgyptFont.bodyItalic(13))
-                            .foregroundStyle(warmGold.opacity(0.60))
+                            .foregroundStyle(Color.goldBright.opacity(0.60))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
@@ -972,23 +967,23 @@ struct ChineseGameView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
                                 Image(systemName: "key.fill").font(.system(size: 12))
-                                    .foregroundStyle(warmGold)
+                                    .foregroundStyle(Color.goldBright)
                                 Text("The Chinese key has been carved in your Field Diary.")
                                     .font(EgyptFont.bodyItalic(13))
-                                    .foregroundStyle(warmGold)
+                                    .foregroundStyle(Color.goldBright)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                             if allComplete {
                                 Rectangle()
-                                    .fill(warmGold.opacity(0.25))
+                                    .fill(Color.goldBright.opacity(0.25))
                                     .frame(height: 0.8)
                                     .padding(.vertical, 4)
 
                                 HStack(spacing: 10) {
                                     Image(systemName: "seal.fill")
                                         .font(.system(size: 20))
-                                        .foregroundStyle(warmGold)
+                                        .foregroundStyle(Color.goldBright)
                                     Text("Six peoples. Six keys.\nThe Mandu Tablet awaits.")
                                         .font(EgyptFont.bodyItalic(14))
                                         .foregroundStyle(Color.papyrus)
@@ -998,7 +993,7 @@ struct ChineseGameView: View {
                             } else if !newCivs.isEmpty {
                                 Text("NEW PATHS OPEN")
                                     .font(EgyptFont.title(11))
-                                    .foregroundStyle(warmGold.opacity(0.55))
+                                    .foregroundStyle(Color.goldBright.opacity(0.55))
                                     .tracking(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 ForEach(newCivs) { civ in
@@ -1012,7 +1007,7 @@ struct ChineseGameView: View {
                                         }
                                         Spacer()
                                         Image(systemName: "lock.open.fill").font(.system(size: 12))
-                                            .foregroundStyle(warmGold)
+                                            .foregroundStyle(Color.goldBright)
                                     }
                                     .padding(10)
                                     .background(
@@ -1029,66 +1024,49 @@ struct ChineseGameView: View {
                             RoundedRectangle(cornerRadius: 10)
                                 .fill(Color.stoneMid.opacity(0.20))
                                 .overlay(RoundedRectangle(cornerRadius: 10)
-                                    .stroke(warmGold.opacity(0.30), lineWidth: 1))
+                                    .stroke(Color.goldBright.opacity(0.30), lineWidth: 1))
                         )
                         .transition(.opacity)
                     }
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && allComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.chinesePendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: {
-                            StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.chinesePendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: {
-                            StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.advanceChineseToNextLevel()
-                        } label: {
-                            StoneButton(title: "Next Chamber", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: {
-                        StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 20)
             }
-            .padding(24)
+        } buttons: {
+            if isLastLevel && allComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.chinesePendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: {
+                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.chinesePendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: {
+                    StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    HapticFeedback.tap()
+                    gameState.advanceChineseToNextLevel()
+                } label: {
+                    StoneButton(title: "Next Chamber", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: {
+                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+            }
+            .buttonStyle(.plain)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.stoneDark)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(warmGold.opacity(0.50), lineWidth: 1.2)
-                )
-        )
-        .shadow(color: .black.opacity(0.55), radius: 22, x: 0, y: 8)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: UIScreen.main.bounds.height * 0.82)
     }
 
 }

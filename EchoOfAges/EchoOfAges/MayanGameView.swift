@@ -57,7 +57,7 @@ struct MayanGameView: View {
                 if showComplete {
                     Color.black.opacity(0.55).ignoresSafeArea()
                         .transition(.opacity).zIndex(11)
-                    levelCompleteCard(maxHeight: geo.size.height * 0.88)
+                    levelCompleteCard
                         .transition(.scale(scale: 0.92).combined(with: .opacity))
                         .zIndex(12)
                 }
@@ -709,14 +709,12 @@ struct MayanGameView: View {
 
     // MARK: - Level Complete Card
 
-    private func levelCompleteCard(maxHeight: CGFloat) -> some View {
+    private var levelCompleteCard: some View {
         let isLastLevel = gameState.mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1
         let newCivs     = isLastLevel ? gameState.newlyUnlockedCivs(completingLevel5Of: .maya) : []
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color(red: 0.06, green: 0.12, blue: 0.08), border: jadeColor.opacity(0.5)) {
             VStack(spacing: 20) {
-                Spacer(minLength: 20)
-
                 Image(systemName: level.artifact)
                     .font(.system(size: 60))
                     .foregroundStyle(jadeColor)
@@ -807,54 +805,39 @@ struct MayanGameView: View {
                         .transition(.opacity)
                     }
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && gameState.allSixCivsComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.mayanPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: {
-                            StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                        }
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.mayanPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: {
-                            StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
-                        }
-                    } else {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.advanceMayanToNextLevel()
-                        } label: {
-                            StoneButton(title: "Next Tablet", icon: "arrow.right", style: .gold)
-                        }
-                    }
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: {
-                        StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                    }
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 20)
             }
-            .padding(24)
+        } buttons: {
+            if isLastLevel && gameState.allSixCivsComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.mayanPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: {
+                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                }
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.mayanPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: {
+                    StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
+                }
+            } else {
+                Button {
+                    HapticFeedback.tap()
+                    gameState.advanceMayanToNextLevel()
+                } label: {
+                    StoneButton(title: "Next Tablet", icon: "arrow.right", style: .gold)
+                }
+            }
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: {
+                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+            }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(red: 0.06, green: 0.12, blue: 0.08))
-                .overlay(RoundedRectangle(cornerRadius: 20)
-                    .stroke(jadeColor.opacity(0.5), lineWidth: 1.2))
-        )
-        .shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 8)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: maxHeight)
     }
 
     // MARK: - Background & Colors

@@ -231,8 +231,7 @@ struct CelticGameView: View {
 
             Spacer()
 
-            Text("ᚁ  Celtic")
-                .font(EgyptFont.titleBold(16))
+            (Text("ᚉ").font(.system(size: 22)) + Text("  Celtic").font(EgyptFont.titleBold(16)))
                 .foregroundStyle(Color.celticGold)
                 .tracking(1)
                 .lineLimit(1)
@@ -625,10 +624,8 @@ struct CelticGameView: View {
         let isLastLevel = gameState.celticCurrentLevelIndex == CelticDifficulty.all.count - 1
         let newCivs     = isLastLevel ? gameState.newlyUnlockedCivs(completingLevel5Of: .celtic) : []
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color.stoneDark, border: Color.celticGold.opacity(0.45)) {
             VStack(spacing: 20) {
-                Spacer(minLength: 20)
-
                 Text("ᚁ ᚂ ᚃ ᚄ ᚅ")
                     .font(.system(size: 48))
                     .foregroundStyle(Color.celticGold)
@@ -724,61 +721,44 @@ struct CelticGameView: View {
                         .foregroundStyle(Color.celticParchment.opacity(0.35))
                         .italic()
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && gameState.allSixCivsComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.celticPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: {
-                            StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.celticPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: {
-                            StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.advanceCelticToNextLevel()
-                        } label: {
-                            StoneButton(title: "Next Stone", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: {
-                        StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 20)
             }
-            .padding(24)
+        } buttons: {
+            if isLastLevel && gameState.allSixCivsComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.celticPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: {
+                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.celticPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: {
+                    StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    HapticFeedback.tap()
+                    gameState.advanceCelticToNextLevel()
+                } label: {
+                    StoneButton(title: "Next Stone", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: {
+                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+            }
+            .buttonStyle(.plain)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.stoneDark)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.celticGold.opacity(0.45), lineWidth: 1.2)
-                )
-        )
-        .shadow(color: .black.opacity(0.55), radius: 22, x: 0, y: 8)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: UIScreen.main.bounds.height * 0.82)
     }
 }
 

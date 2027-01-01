@@ -540,161 +540,142 @@ struct PathGameView: View {
         return ZStack {
             Color.black.opacity(0.60).ignoresSafeArea()
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 30)
+            CompletionCard(fill: Color(red: 0.04, green: 0.08, blue: 0.16), border: accentGreen.opacity(0.55)) {
+                VStack(spacing: 20) {
+                    // Header
+                    VStack(spacing: 10) {
+                        Text("ᚠ")
+                            .font(.system(size: 64))
+                            .foregroundStyle(accentGreen)
+                            .shadow(color: accentGreen.opacity(0.7), radius: 10, x: 0, y: 0)
 
-                    VStack(spacing: 20) {
-                        // Header
-                        VStack(spacing: 10) {
-                            Text("ᚠ")
-                                .font(.system(size: 64))
-                                .foregroundStyle(accentGreen)
-                                .shadow(color: accentGreen.opacity(0.7), radius: 10, x: 0, y: 0)
+                        Text("Path Complete")
+                            .font(EgyptFont.titleBold(28))
+                            .foregroundStyle(accentGreen)
+                            .tracking(3)
 
-                            Text("Path Complete")
-                                .font(EgyptFont.titleBold(28))
-                                .foregroundStyle(accentGreen)
-                                .tracking(3)
+                        Text(gameState.norseCurrentLevel.title)
+                            .font(EgyptFont.bodyItalic(17))
+                            .foregroundStyle(accentBlue.opacity(0.8))
+                    }
 
-                            Text(gameState.norseCurrentLevel.title)
-                                .font(EgyptFont.bodyItalic(17))
-                                .foregroundStyle(accentBlue.opacity(0.8))
-                        }
+                    // Winner image
+                    WinnerScene(imageName: "norse_final",
+                                completedLevelIndex: gameState.norseCurrentLevelIndex)
 
-                        // Winner image
-                        WinnerScene(imageName: "norse_final",
-                                    completedLevelIndex: gameState.norseCurrentLevelIndex)
+                    // Decoded message
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Rune Message", systemImage: "scroll")
+                            .font(EgyptFont.title(11))
+                            .foregroundStyle(accentBlue.opacity(0.65))
+                            .tracking(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                        // Decoded message
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("Rune Message", systemImage: "scroll")
-                                .font(EgyptFont.title(11))
-                                .foregroundStyle(accentBlue.opacity(0.65))
-                                .tracking(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(gameState.norseCurrentLevel.decodedMessage)
+                            .font(EgyptFont.bodyItalic(15))
+                            .foregroundStyle(Color(red: 0.85, green: 0.92, blue: 1.0).opacity(0.80))
+                            .lineSpacing(5)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(Color(red: 0.06, green: 0.12, blue: 0.22).opacity(0.80))
+                            .overlay(RoundedRectangle(cornerRadius: 10)
+                                .stroke(accentBlue.opacity(0.30), lineWidth: 1))
+                    )
 
-                            Text(gameState.norseCurrentLevel.decodedMessage)
-                                .font(EgyptFont.bodyItalic(15))
-                                .foregroundStyle(Color(red: 0.85, green: 0.92, blue: 1.0).opacity(0.80))
-                                .lineSpacing(5)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                    // Journal nudge
+                    HStack(spacing: 8) {
+                        Image(systemName: "book.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(accentBlue.opacity(0.65))
+                        Text("A new entry has been written in your Field Diary.")
+                            .font(EgyptFont.bodyItalic(13))
+                            .foregroundStyle(accentBlue.opacity(0.65))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    // Level 5 — key earned + newly unlocked civs
+                    if isLastLevel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "key.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Color.goldMid)
+                                Text("The Norse key has been carved in your Field Diary.")
+                                    .font(EgyptFont.bodyItalic(13))
+                                    .foregroundStyle(Color.goldMid)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            if !newCivs.isEmpty {
+                                Text("NEW PATHS OPEN")
+                                    .font(EgyptFont.title(11))
+                                    .foregroundStyle(accentBlue.opacity(0.55))
+                                    .tracking(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                ForEach(newCivs) { civ in
+                                    HStack(spacing: 12) {
+                                        Text(civ.emblem).font(.system(size: 24))
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(civ.name)
+                                                .font(EgyptFont.titleBold(14))
+                                                .foregroundStyle(civ.accentColor)
+                                            Text(civ.era)
+                                                .font(EgyptFont.bodyItalic(12))
+                                                .foregroundStyle(Color(red: 0.80, green: 0.90, blue: 1.0).opacity(0.55))
+                                        }
+                                        Spacer()
+                                        Image(systemName: "lock.open.fill")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(Color.goldMid)
+                                    }
+                                    .padding(10)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .fill(Color(red: 0.06, green: 0.12, blue: 0.22).opacity(0.6))
+                                            .overlay(RoundedRectangle(cornerRadius: 8)
+                                                .stroke(civ.accentColor.opacity(0.35), lineWidth: 1))
+                                    )
+                                }
+                            }
                         }
                         .padding(14)
                         .background(
                             RoundedRectangle(cornerRadius: 10)
-                                .fill(Color(red: 0.06, green: 0.12, blue: 0.22).opacity(0.80))
+                                .fill(Color(red: 0.05, green: 0.10, blue: 0.18).opacity(0.75))
                                 .overlay(RoundedRectangle(cornerRadius: 10)
-                                    .stroke(accentBlue.opacity(0.30), lineWidth: 1))
+                                    .stroke(Color.goldMid.opacity(0.35), lineWidth: 1))
                         )
-
-                        // Journal nudge
-                        HStack(spacing: 8) {
-                            Image(systemName: "book.fill")
-                                .font(.system(size: 12))
-                                .foregroundStyle(accentBlue.opacity(0.65))
-                            Text("A new entry has been written in your Field Diary.")
-                                .font(EgyptFont.bodyItalic(13))
-                                .foregroundStyle(accentBlue.opacity(0.65))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                        // Level 5 — key earned + newly unlocked civs
-                        if isLastLevel {
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "key.fill")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(Color.goldMid)
-                                    Text("The Norse key has been carved in your Field Diary.")
-                                        .font(EgyptFont.bodyItalic(13))
-                                        .foregroundStyle(Color.goldMid)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                                if !newCivs.isEmpty {
-                                    Text("NEW PATHS OPEN")
-                                        .font(EgyptFont.title(11))
-                                        .foregroundStyle(accentBlue.opacity(0.55))
-                                        .tracking(2)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    ForEach(newCivs) { civ in
-                                        HStack(spacing: 12) {
-                                            Text(civ.emblem).font(.system(size: 24))
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(civ.name)
-                                                    .font(EgyptFont.titleBold(14))
-                                                    .foregroundStyle(civ.accentColor)
-                                                Text(civ.era)
-                                                    .font(EgyptFont.bodyItalic(12))
-                                                    .foregroundStyle(Color(red: 0.80, green: 0.90, blue: 1.0).opacity(0.55))
-                                            }
-                                            Spacer()
-                                            Image(systemName: "lock.open.fill")
-                                                .font(.system(size: 13))
-                                                .foregroundStyle(Color.goldMid)
-                                        }
-                                        .padding(10)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .fill(Color(red: 0.06, green: 0.12, blue: 0.22).opacity(0.6))
-                                                .overlay(RoundedRectangle(cornerRadius: 8)
-                                                    .stroke(civ.accentColor.opacity(0.35), lineWidth: 1))
-                                        )
-                                    }
-                                }
-                            }
-                            .padding(14)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill(Color(red: 0.05, green: 0.10, blue: 0.18).opacity(0.75))
-                                    .overlay(RoundedRectangle(cornerRadius: 10)
-                                        .stroke(Color.goldMid.opacity(0.35), lineWidth: 1))
-                            )
-                        }
-
-                        // Buttons
-                        VStack(spacing: 10) {
-                            if isLastLevel && gameState.allSixCivsComplete {
-                                Button {
-                                    HapticFeedback.heavy()
-                                    gameState.norseIsAnimatingCompletion = false
-                                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                                } label: {
-                                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                                }
-                            } else {
-                                Button {
-                                    HapticFeedback.tap()
-                                    gameState.advanceNorseToNextLevel()
-                                } label: {
-                                    StoneButton(title: isLastLevel ? "Return to Title" : "Next Runestone",
-                                                icon: isLastLevel ? "house.fill" : "arrow.right",
-                                                style: .gold)
-                                }
-                            }
-
-                            Button {
-                                HapticFeedback.tap()
-                                gameState.norseIsAnimatingCompletion = false
-                                gameState.openJournal()
-                            } label: {
-                                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                            }
-                        }
-                        .padding(.horizontal, 4)
                     }
-                    .padding(24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 20)
-                            .fill(Color(red: 0.04, green: 0.08, blue: 0.16))
-                            .overlay(RoundedRectangle(cornerRadius: 20)
-                                .stroke(accentGreen.opacity(0.55), lineWidth: 1.5))
-                    )
-                    .padding(.horizontal, 22)
-                    .shadow(color: accentGreen.opacity(0.25), radius: 20, x: 0, y: 0)
+                }
+            } buttons: {
+                if isLastLevel && gameState.allSixCivsComplete {
+                    Button {
+                        HapticFeedback.heavy()
+                        gameState.norseIsAnimatingCompletion = false
+                        withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                    } label: {
+                        StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                    }
+                } else {
+                    Button {
+                        HapticFeedback.tap()
+                        gameState.advanceNorseToNextLevel()
+                    } label: {
+                        StoneButton(title: isLastLevel ? "Return to Title" : "Next Runestone",
+                                    icon: isLastLevel ? "house.fill" : "arrow.right",
+                                    style: .gold)
+                    }
+                }
 
-                    Spacer(minLength: 30)
+                Button {
+                    HapticFeedback.tap()
+                    gameState.norseIsAnimatingCompletion = false
+                    gameState.openJournal()
+                } label: {
+                    StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
                 }
             }
         }

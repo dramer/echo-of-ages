@@ -387,9 +387,9 @@ extension SumerianLevel {
         lore: "Eridu's ziggurat had seven levels; its cipher used five signs. Three scribes have testified. Two anchor positions are revealed. One scribe contradicts the first anchor. A second scribe agrees with both anchors — but his cipher key assigns the same output to two different inputs, which is impossible in a true substitution cipher. Select the testimony with no contradictions and no repeated outputs.",
         inscriptions: [
             "Two anchors are revealed. Check each scribe's claim for AN against anchor one, and for UD against anchor two. One scribe fails immediately at anchor one.",
-            "The second liar is subtler: his claims match both anchors, but when his key fills the cipher panel, look carefully. Two different encoded signs map to the same decoded sign. In a one-to-one cipher, every output can only appear once. That is the forgery.",
+            "The second liar is subtler: his claims match both anchors, but read down what his key gives for each sign. Two different encoded signs map to the same decoded sign. In a one-to-one cipher, every output can only appear once. That is the forgery.",
             "Only one testimony has no anchor contradictions and no repeated outputs. Select it and decode the ten-position inscription.",
-            "I found the bijection violation when the cipher panel showed the same sign appearing as an output twice. No true cipher does that. I switched to the third testimony and Decipher confirmed it."
+            "I found the bijection violation when I read down his key and met the same sign twice. No true cipher does that. Only one testimony was left, and Decipher confirmed it."
         ],
         symbols: [.an, .ki, .a, .ud, .gal],
         encodedSequence: [.an, .ki, .a, .ud, .gal, .an, .a, .ki, .gal, .ud],

@@ -260,6 +260,7 @@ struct NameEntryView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var nameInput: String = ""
+    @FocusState private var isTyping: Bool
     @State private var glowPulse = false
 
     private var isValid: Bool {
@@ -284,11 +285,14 @@ struct NameEntryView: View {
 
                 VStack(spacing: 28) {
                     // Icon
-                    Text("𓂀")
-                        .font(.system(size: 72))
-                        .foregroundStyle(Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.85))
-                        .shadow(color: Color.goldDark.opacity(glowPulse ? 0.40 : 0.10),
-                                radius: 14, x: 0, y: 0)
+                    // Hidden while typing: the keyboard leaves no room for it
+                    if !isTyping {
+                        Text("𓂀")
+                            .font(.system(size: 72))
+                            .foregroundStyle(Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.85))
+                            .shadow(color: Color.goldDark.opacity(glowPulse ? 0.40 : 0.10),
+                                    radius: 14, x: 0, y: 0)
+                    }
 
                     // Title
                     VStack(spacing: 8) {
@@ -303,6 +307,7 @@ struct NameEntryView: View {
                             .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.80))
                             .multilineTextAlignment(.center)
                             .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     // Name input
@@ -317,6 +322,7 @@ struct NameEntryView: View {
                             .font(EgyptFont.titleBold(22))
                             .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                             .tint(Color.goldDark)
+                            .focused($isTyping)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.words)
                             .multilineTextAlignment(.leading)
@@ -368,7 +374,8 @@ struct NameEntryView: View {
                     .disabled(!isValid)
                     .animation(.easeInOut(duration: 0.25), value: isValid)
                 }
-                .padding(32)
+                .padding(.horizontal, 32)
+                .padding(.vertical, isTyping ? 20 : 32)
                 .background(
                     RoundedRectangle(cornerRadius: 22)
                         .fill(Color(red: 0.97, green: 0.93, blue: 0.80).opacity(0.80))
@@ -384,11 +391,13 @@ struct NameEntryView: View {
                 Spacer()
 
                 // Decorative footer rune row
-                Text("𓅱 𓆑 𓏏 𓈖 𓊪")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.25))
-                    .tracking(10)
-                    .padding(.bottom, 28)
+                if !isTyping {
+                    Text("𓅱 𓆑 𓏏 𓈖 𓊪")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.25))
+                        .tracking(10)
+                        .padding(.bottom, 28)
+                }
             }
         }
         .onAppear {

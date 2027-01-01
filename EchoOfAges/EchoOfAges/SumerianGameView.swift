@@ -179,10 +179,10 @@ struct SumerianGameView: View {
                 icon: "doc.text",
                 inscriptions: level.inscriptions,
                 acrosticChar: TreeOfLifeKeys.acrosticLetter(for: .sumerian, levelIndex: gameState.sumerianCurrentLevelIndex),
-                accentColor: Color(red: 0.55, green: 0.35, blue: 0.15),
+                accentColor: Color(red: 0.92, green: 0.76, blue: 0.42),
                 bulletChar: "𒀭",
-                backgroundColor: Color(red: 0.46, green: 0.31, blue: 0.16),
-                surfaceColor: Color(red: 0.60, green: 0.42, blue: 0.22),
+                backgroundColor: Color(red: 0.20, green: 0.12, blue: 0.05),
+                surfaceColor: Color(red: 0.46, green: 0.31, blue: 0.16),
                 textColor: Color(red: 0.97, green: 0.90, blue: 0.76)
             )
         }
@@ -318,19 +318,10 @@ struct SumerianGameView: View {
         VStack(spacing: 0) {
             // Reading direction indicator — replaces mechanical ENCODED/DECODED labels
             HStack {
-                if isRightToLeft {
-                    Image(systemName: "arrow.backward")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(clayDark.opacity(0.50))
-                }
                 Text(readingDirectionLabel)
                     .font(EgyptFont.bodyItalic(13))
                     .foregroundStyle(clayDark.opacity(0.55))
-                if !isRightToLeft {
-                    Spacer()
-                } else {
-                    Spacer()
-                }
+                Spacer()
             }
             .padding(.bottom, 10)
 
@@ -531,7 +522,7 @@ struct SumerianGameView: View {
                 helpRow(number: "2", title: "Find the contradiction",
                         body: "Each scribe claims a complete cipher key. Compare their claims against the anchor. A liar either contradicts an anchor or turns two different signs into the same one, which a true cipher never does. Eliminate them.")
                 helpRow(number: "3", title: "Decode the tablet",
-                        body: "Use the surviving scribe's claims to decode each blank cell. Tap a blank cell, then tap the symbol you believe it decodes to. The Impressions Known panel tracks every pairing you've placed.")
+                        body: "Use the surviving scribe's claims to decode each blank cell. Tap a blank cell, then tap the symbol you believe it decodes to. The same encoded sign always decodes to the same symbol.")
                 helpRow(number: "4", title: "Decipher",
                         body: "When all blanks are filled, tap Decipher. Wrong cells flash red — adjust and try again. Correct tablet reveals the final question.")
                 helpRow(number: "5", title: "Name the truth-teller",
@@ -544,7 +535,7 @@ struct SumerianGameView: View {
                 helpRow(number: "3", title: "Follow the descent",
                         body: "The cipher is a single chain. Starting at AN, each sign becomes the next, through all five signs, and A comes last before returning to AN. Fit the anchors into that chain.")
                 helpRow(number: "4", title: "Decode the tablet",
-                        body: "Tap a blank cell, then tap the matching symbol in the palette. The Impressions Known panel tracks what you've discovered.")
+                        body: "Tap a blank cell, then tap the matching symbol in the palette. The same encoded sign always decodes to the same symbol.")
                 helpRow(number: "5", title: "Decipher",
                         body: "When all blanks are filled, tap Decipher to check your work.")
             }
@@ -897,10 +888,8 @@ struct SumerianGameView: View {
         let gold        = Color(red: 0.90, green: 0.72, blue: 0.35)
         let parchment   = Color(red: 0.93, green: 0.85, blue: 0.68)
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color(red: 0.18, green: 0.11, blue: 0.05), border: gold.opacity(0.5)) {
             VStack(spacing: 18) {
-                Spacer(minLength: 30)
-
                 Text(level.artifact)
                     .font(.system(size: 64))
                     .foregroundStyle(gold)
@@ -1025,52 +1014,39 @@ struct SumerianGameView: View {
                         .transition(.opacity)
                     }
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && gameState.allSixCivsComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            showComplete = false
-                            messageRevealed = false
-                            gameState.sumerianPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: { StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold) }
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            showComplete = false
-                            messageRevealed = false
-                            gameState.sumerianPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: { StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold) }
-                    } else {
-                        Button {
-                            HapticFeedback.heavy()
-                            showComplete = false
-                            messageRevealed = false
-                            gameState.sumerianPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.35)) {
-                                gameState.advanceSumerianToNextLevel()
-                            }
-                        } label: { StoneButton(title: "Press the Next Tablet", icon: "arrow.right", style: .gold) }
-                    }
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: { StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted) }
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 30)
             }
-            .padding(22)
-            .background(
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(Color(red: 0.18, green: 0.11, blue: 0.05))
-                    .overlay(RoundedRectangle(cornerRadius: 18)
-                        .stroke(gold.opacity(0.5), lineWidth: 1.5))
-            )
-            .padding(.horizontal, 20)
+        } buttons: {
+            if isLastLevel && gameState.allSixCivsComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    showComplete = false
+                    messageRevealed = false
+                    gameState.sumerianPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: { StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold) }
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    showComplete = false
+                    messageRevealed = false
+                    gameState.sumerianPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: { StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold) }
+            } else {
+                Button {
+                    HapticFeedback.heavy()
+                    showComplete = false
+                    messageRevealed = false
+                    gameState.sumerianPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.35)) {
+                        gameState.advanceSumerianToNextLevel()
+                    }
+                } label: { StoneButton(title: "Press the Next Tablet", icon: "arrow.right", style: .gold) }
+            }
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: { StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted) }
         }
     }
 

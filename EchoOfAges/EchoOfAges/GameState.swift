@@ -363,6 +363,15 @@ final class GameState: ObservableObject {
         }
     }
 
+    /// Leaves a puzzle for the diary or the title. Never for another puzzle: after
+    /// "Continue Expedition" the previous screen is a tablet that is already finished.
+    private func returnFromPuzzle() {
+        switch previousScreen {
+        case .journal, .debug: currentScreen = previousScreen
+        default:               currentScreen = .title
+        }
+    }
+
     func openSettings() {
         // Open the journal and jump directly to the settings page (always last before debug).
         // JournalView watches journalTargetPage and scrolls to it on appear.
@@ -1656,7 +1665,7 @@ final class GameState: ObservableObject {
     }
 
     func closeManduTablet() {
-        currentScreen = (previousScreen == .manduTablet) ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     // MARK: Reset Civilization
@@ -1795,7 +1804,7 @@ final class GameState: ObservableObject {
 
     func closeMayanGame() {
         mayanPendingComplete = false
-        currentScreen = previousScreen == .mayanGame ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     func loadMayanLevel(_ index: Int) {
@@ -1991,7 +2000,7 @@ final class GameState: ObservableObject {
 
     func closeChineseGame() {
         chinesePendingComplete = false
-        currentScreen = previousScreen == .chineseGame ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     func loadChineseLevel(_ index: Int) {
@@ -2523,7 +2532,7 @@ final class GameState: ObservableObject {
 
     func closeCelticGame() {
         celticPendingComplete = false
-        currentScreen = previousScreen == .celticGame ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     func loadCelticLevel(_ index: Int) {
