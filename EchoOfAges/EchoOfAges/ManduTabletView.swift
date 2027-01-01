@@ -659,13 +659,18 @@ struct ManduTabletView: View {
                     guard step > 0, !showFullMsg else { return }
                     withAnimation(.easeOut(duration: 0.5)) { proxy.scrollTo(step - 1, anchor: .bottom) }
                 }
-                .onChange(of: showFullMsg) { _, shown in
-                    guard shown else { return }
+                .task(id: showFullMsg) {
+                    guard showFullMsg else { return }
+                    // Wait for the message to be laid out. When the cards exactly fill the
+                    // screen there is nothing to scroll to until then.
+                    try? await Task.sleep(for: .seconds(0.3))
+                    guard !Task.isCancelled else { return }
                     withAnimation(.easeOut(duration: 0.8)) { proxy.scrollTo("message", anchor: .top) }
                 }
             }
 
-            if showFullMsg {
+            // Holds its place from the first card, so the scrolling area never changes height
+            if revealStep > 0 {
                 Button {
                     HapticFeedback.tap()
                     dismissReveal()
@@ -674,7 +679,9 @@ struct ManduTabletView: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: 420)
-                .transition(.opacity)
+                .opacity(showFullMsg ? 1 : 0)
+                .allowsHitTesting(showFullMsg)
+                .accessibilityHidden(!showFullMsg)
             }
         }
         .padding(.horizontal, 20)

@@ -1680,11 +1680,14 @@ private struct AppCard: View {
                     .shadow(color: .black.opacity(0.15), radius: 2, x: 1, y: 1)
 
                 if let badge {
-                    Text(badge)
+                    // One word per line, shrunk to fit rather than broken mid-word
+                    Text(badge.replacingOccurrences(of: " ", with: "\n"))
                         .font(handFont(8))
                         .foregroundStyle(Color.inkRed.opacity(0.75))
                         .multilineTextAlignment(.center)
-                        .frame(width: 44)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .frame(width: 50)
                 }
             }
 
