@@ -35,6 +35,7 @@ private struct CrawlHeightKey: PreferenceKey {
 
 struct IntroView: View {
     @EnvironmentObject var gameState: GameState
+    @Environment(SoundManager.self) private var soundManager
 
     @State private var phase: IntroPhase = .mapReveal
 
@@ -384,6 +385,7 @@ struct IntroView: View {
     // MARK: - Audio
 
     private func playAudio() {
+        guard soundManager.masterEnabled else { return }
         guard let url = Bundle.main.url(forResource: "egypt_sound", withExtension: "mp3") else { return }
         do {
             audioPlayer = try AVAudioPlayer(contentsOf: url)

@@ -893,6 +893,7 @@ struct ChineseGameView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(accent.opacity(0.55), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 

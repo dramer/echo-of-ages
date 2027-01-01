@@ -1034,6 +1034,7 @@ struct MayanWheelView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(jadeColor.opacity(0.45), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 

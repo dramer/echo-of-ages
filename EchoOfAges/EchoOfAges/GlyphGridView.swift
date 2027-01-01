@@ -39,7 +39,7 @@ struct GameView: View {
 
     @ViewBuilder
     private func iPadLandscapeBody(geo: GeometryProxy) -> some View {
-        ZStack(alignment: .top) {
+        ZStack {
             stoneBackground
 
             VStack(spacing: 0) {
@@ -53,9 +53,7 @@ struct GameView: View {
                         GlyphGridView(availableWidth: leftWidth - 16,
                                       availableHeight: gridHeight - 16,
                                       maxCellSize: 140)
-                            .background(GeometryReader { g in
-                                Color.clear.onAppear { gridFrame = g.frame(in: .global) }
-                            })
+                            .trackGlobalFrame { gridFrame = $0 }
                     }
                     .frame(width: leftWidth)
                     .frame(maxHeight: .infinity)
@@ -74,17 +72,9 @@ struct GameView: View {
 
                             VStack(spacing: 12) {
                                 palette
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear { paletteFrame = g.frame(in: .global) }
-                                    })
+                                    .trackGlobalFrame { paletteFrame = $0 }
                                 actionRow
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear {
-                                            let f = g.frame(in: .global)
-                                            decipherFrame = CGRect(x: f.midX, y: f.minY,
-                                                                   width: f.width / 2, height: f.height)
-                                        }
-                                    })
+                                    .trackGlobalFrame { decipherFrame = rightHalf(of: $0) }
                             }
                             .padding(14)
                             .background(
@@ -112,6 +102,7 @@ struct GameView: View {
                     .transition(.scale(scale: 0.93).combined(with: .opacity))
                     .zIndex(10)
             }
+            nudgeOverlay
             if let d = restoredDate {
                 VStack {
                     Spacer()
@@ -132,6 +123,29 @@ struct GameView: View {
         }
     }
 
+    // MARK: First-play tutorial
+
+    @ViewBuilder
+    private var nudgeOverlay: some View {
+        // First-play Egyptian nudge — level 1 only, fires once ever
+        if showNudge && !paletteFrame.isEmpty && !gridFrame.isEmpty && !decipherFrame.isEmpty {
+            EgyptianNudge(
+                isVisible: $showNudge,
+                paletteFrame:  paletteFrame,
+                gridFrame:     gridFrame,
+                decipherFrame: decipherFrame
+            )
+            .environmentObject(gameState)
+            .transition(.opacity)
+            .zIndex(20)
+        }
+    }
+
+    /// Decipher is the right-hand button of the action row.
+    private func rightHalf(of f: CGRect) -> CGRect {
+        CGRect(x: f.midX, y: f.minY, width: f.width / 2, height: f.height)
+    }
+
     // MARK: Body
 
     var body: some View {
@@ -139,7 +153,7 @@ struct GameView: View {
             if isPadLandscape && geo.size.width > geo.size.height {
                 iPadLandscapeBody(geo: geo)
             } else {
-            ZStack(alignment: .top) {
+            ZStack {
                 stoneBackground
 
                 VStack(spacing: 0) {
@@ -153,28 +167,14 @@ struct GameView: View {
                             GlyphGridView(availableWidth: geo.size.width - 32,
                                           availableHeight: 600)
                                 .padding(.horizontal, 16)
-                                .background(GeometryReader { g in
-                                    Color.clear.onAppear {
-                                        gridFrame = g.frame(in: .global)
-                                    }
-                                })
+                                .trackGlobalFrame { gridFrame = $0 }
 
                             // Palette + action buttons in a shared card
                             VStack(spacing: 12) {
                                 palette
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear {
-                                            paletteFrame = g.frame(in: .global)
-                                        }
-                                    })
+                                    .trackGlobalFrame { paletteFrame = $0 }
                                 actionRow
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear {
-                                            let f = g.frame(in: .global)
-                                            decipherFrame = CGRect(x: f.midX, y: f.minY,
-                                                                   width: f.width / 2, height: f.height)
-                                        }
-                                    })
+                                    .trackGlobalFrame { decipherFrame = rightHalf(of: $0) }
                             }
                             .padding(14)
                             .background(
@@ -203,18 +203,7 @@ struct GameView: View {
                         .zIndex(10)
                 }
 
-                // First-play Egyptian nudge — level 1 only, fires once ever
-                if showNudge && !paletteFrame.isEmpty && !gridFrame.isEmpty && !decipherFrame.isEmpty {
-                    EgyptianNudge(
-                        isVisible: $showNudge,
-                        paletteFrame:  paletteFrame,
-                        gridFrame:     gridFrame,
-                        decipherFrame: decipherFrame
-                    )
-                    .environmentObject(gameState)
-                    .transition(.opacity)
-                    .zIndex(20)
-                }
+                nudgeOverlay
 
                 // Restore banner
                 if let d = restoredDate {
@@ -534,6 +523,7 @@ struct GameView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(Color.goldDark.opacity(0.55), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 
@@ -685,13 +675,13 @@ struct FieldNotesModal: View {
                         ForEach(Array(gameState.currentLevel.inscriptions.enumerated()), id: \.offset) { _, note in
                             HStack(alignment: .top, spacing: 16) {
                                 Text("𓏲")
-                                    .font(.system(size: 36))
+                                    .font(.system(size: 28))
                                     .foregroundStyle(Color.goldDark)
                                     .padding(.top, 4)
                                 Text(acrosticUnderlined(note, letter: acrostic))
-                                    .font(EgyptFont.bodyItalic(30))
+                                    .font(EgyptFont.bodyItalic(22))
                                     .foregroundStyle(Color.papyrus)
-                                    .lineSpacing(10)
+                                    .lineSpacing(7)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(.horizontal, 24)
@@ -709,6 +699,7 @@ struct FieldNotesModal: View {
 
                 closeButton
             }
+            .fillSheet()
         }
     }
 }
@@ -788,6 +779,7 @@ struct KnownGlyphsModal: View {
 
                 closeButton
             }
+            .fillSheet()
         }
     }
 }

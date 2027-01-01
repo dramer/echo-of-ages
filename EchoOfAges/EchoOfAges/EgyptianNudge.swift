@@ -155,13 +155,20 @@ struct EgyptianNudge: View {
         let spaceAbove = sl.minY - kCardGap - kArrowSize
         let placeAbove = spaceAbove >= estimatedCardH
 
+        // On iPad landscape the grid fills the height, so neither side has room:
+        // put the card to the right, level with the top of the spotlight.
+        let spaceBelow  = screen.height - sl.maxY - kCardGap - kArrowSize
+        let placeBeside = !placeAbove && spaceBelow < estimatedCardH
+
         // Card vertical origin
         let cardY: CGFloat = placeAbove
             ? sl.minY - kArrowSize - kCardGap - estimatedCardH
-            : sl.maxY + kArrowSize + kCardGap
+            : placeBeside
+                ? max(sl.minY, kScreenPad + 80)          // clear of the header and Skip
+                : sl.maxY + kArrowSize + kCardGap
 
-        // Card horizontal origin — centre on spotlight, clamp to screen
-        let idealX = sl.midX - kCardWidth / 2
+        // Card horizontal origin — centre on spotlight (or sit beside it), clamp to screen
+        let idealX = placeBeside ? sl.maxX + kCardGap : sl.midX - kCardWidth / 2
         let cardX  = min(max(idealX, kScreenPad), screen.width - kCardWidth - kScreenPad)
 
         // Arrow tip X relative to card (where the pointer touches the spotlight)
@@ -173,7 +180,7 @@ struct EgyptianNudge: View {
                 .frame(width: kCardWidth)
                 .offset(y: placeAbove ? 0 : kArrowSize)   // leave room for arrow above card
 
-            // Triangle pointer
+            // Triangle pointer (the ripple alone marks the target when the card is beside it)
             PointerTriangle(
                 pointingDown: placeAbove,
                 tipX: arrowTipX
@@ -182,6 +189,7 @@ struct EgyptianNudge: View {
             .offset(y: placeAbove
                     ? estimatedCardH       // below card, pointing down at spotlight
                     : 0)                   // above card, pointing up at spotlight
+            .opacity(placeBeside ? 0 : 1)
         }
         .position(x: cardX + kCardWidth / 2,
                   y: cardY + estimatedCardH / 2 + (placeAbove ? 0 : kArrowSize))

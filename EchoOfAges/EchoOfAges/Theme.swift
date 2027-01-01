@@ -147,6 +147,46 @@ struct ToastView: View {
     }
 }
 
+// MARK: - Layout Helpers
+
+extension View {
+    /// Reports this view's frame on screen now and whenever it moves, so a frame read
+    /// during a screen transition is corrected once the view settles.
+    func trackGlobalFrame(_ update: @escaping (CGRect) -> Void) -> some View {
+        background(GeometryReader { g in
+            let frame = g.frame(in: .global)
+            Color.clear
+                .onAppear { update(frame) }
+                .onChange(of: frame) { _, new in update(new) }
+        })
+    }
+
+    /// Makes a sheet's content use the full sheet. On iPad the bottom safe area is dropped
+    /// too, so the Done bar sits on the bottom edge rather than floating above it.
+    func fillSheet() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(.all, edges: isPadDevice ? .bottom : [])
+    }
+
+    /// Keeps a row of buttons in view at the bottom of a scrolling page on iPad.
+    /// On iPhone nothing is added and the page shows its own buttons.
+    func pinnedButtonsOnPad<Buttons: View>(maxWidth: CGFloat,
+                                           @ViewBuilder _ buttons: () -> Buttons) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isPadDevice {
+                HStack(spacing: 14) { buttons() }
+                    .frame(maxWidth: maxWidth)
+                    .padding(.horizontal, 32)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.stoneDark.ignoresSafeArea(edges: .bottom))
+            }
+        }
+    }
+}
+
+@MainActor var isPadDevice: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
 // MARK: - Acrostic Underline Helper
 
 /// Returns an AttributedString with every occurrence of `letter` (case-insensitive)

@@ -109,3 +109,16 @@ struct StoryTests {
         #expect(DiaryChapter(DiaryChapterID(civ: civ, level: 6)) == nil)
     }
 }
+
+// MARK: - Maya
+
+struct MayanPuzzleTests {
+
+    @Test func everyBoardCanBeWorkedOut() {
+        for _ in 0..<50 {
+            let boards = [MayanLevel.generateLevel1(), .generateLevel2(), .generateLevel3(),
+                          .generateLevel4(), .generateLevel5()]
+            for board in boards { #expect(board.isSolvableByLogic, "Level \(board.id)") }
+        }
+    }
+}

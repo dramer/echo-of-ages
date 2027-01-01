@@ -570,6 +570,7 @@ struct SumerianGameView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(Color(red: 0.90, green: 0.72, blue: 0.25).opacity(0.55), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 

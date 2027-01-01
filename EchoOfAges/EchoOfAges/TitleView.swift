@@ -198,9 +198,11 @@ struct TitleView: View {
             }
             if gameState.needsPlayerName {
                 showNameEntry = true
+            } else {
+                gameState.playIntroIfDue()
             }
         }
-        .sheet(isPresented: $showNameEntry) {
+        .sheet(isPresented: $showNameEntry, onDismiss: { gameState.playIntroIfDue() }) {
             NameEntryView()
                 .interactiveDismissDisabled(true)
         }

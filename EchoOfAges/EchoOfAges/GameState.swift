@@ -75,7 +75,9 @@ final class GameState: ObservableObject {
     @Published var pendingDecodedMessage: String = ""
 
     // Settings
-    @Published var showIntroOnLaunch: Bool = true
+    /// Play the opening story on every launch. New players always see it once regardless.
+    @Published var showIntroOnLaunch: Bool = false
+    private var hasPlayedIntroThisLaunch = false
 
     // Archaeologist name — prompted once on first launch, editable in Settings
     @Published var playerName: String = ""
@@ -409,12 +411,24 @@ final class GameState: ObservableObject {
         }
     }
 
+    /// Plays the opening story if it is due: once for a new player, or once per launch
+    /// when "Show on launch" is on. Called from the title screen after the player has a name,
+    /// because the story greets them by it.
+    func playIntroIfDue() {
+        guard currentScreen == .title, !needsPlayerName else { return }
+        guard !hasSeenIntro || (showIntroOnLaunch && !hasPlayedIntroThisLaunch) else { return }
+        playIntro()
+    }
+
     func playIntro() {
+        hasPlayedIntroThisLaunch = true
         previousScreen = currentScreen
         currentScreen = .intro
     }
 
     func finishIntro() {
+        // A skipped intro can still have a timer running. Never pull the player out of a puzzle.
+        guard currentScreen == .intro else { return }
         markIntroSeen()
         currentScreen = .title
     }
@@ -2303,6 +2317,11 @@ final class GameState: ObservableObject {
             journalTitle: template.journalTitle,
             journalBody: template.journalBody
         )
+        // Boards saved by older builds could hide a symbol completely. Start those fresh.
+        guard restored.isSolvableByLogic else {
+            clearMayanSave()
+            return nil
+        }
         switch levelIndex {
         case 0: mayanGeneratedLevel1 = restored
         case 1: mayanGeneratedLevel2 = restored
@@ -2731,7 +2750,7 @@ final class GameState: ObservableObject {
         UserDefaults.standard.set(discoveredGlyphs.map(\.rawValue), forKey: "EOA_codex")
         let messagesDict = decodedMessages.reduce(into: [String: String]()) { $0["\($1.key)"] = $1.value }
         UserDefaults.standard.set(messagesDict, forKey: "EOA_chronicle")
-        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_showIntro")
+        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_introEveryLaunch")
         UserDefaults.standard.set(playerName, forKey: "EOA_playerName")
         UserDefaults.standard.set(Array(norseUnlockedLevels), forKey: "EOA_norseUnlocked")
         UserDefaults.standard.set(Array(mayanUnlockedLevels), forKey: "EOA_mayanUnlocked")
@@ -2784,12 +2803,9 @@ final class GameState: ObservableObject {
         let rawGate = UserDefaults.standard.array(forKey: "EOA_keyGateAnswered") as? [String] ?? []
         civKeyGateAnswered = Set(rawGate.compactMap { CivilizationID(rawValue: $0) })
 
-        // Default showIntroOnLaunch to true only on first ever run
-        if UserDefaults.standard.object(forKey: "EOA_showIntro") == nil {
-            showIntroOnLaunch = true
-        } else {
-            showIntroOnLaunch = UserDefaults.standard.bool(forKey: "EOA_showIntro")
-        }
+        // Older builds wrote "EOA_showIntro" = true for everyone while the setting did
+        // nothing, so it is not a choice the player made. A new key starts it off.
+        showIntroOnLaunch = UserDefaults.standard.bool(forKey: "EOA_introEveryLaunch")
 
         playerName = UserDefaults.standard.string(forKey: "EOA_playerName") ?? ""
 
@@ -2819,7 +2835,7 @@ final class GameState: ObservableObject {
     }
 
     func saveSettings() {
-        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_showIntro")
+        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_introEveryLaunch")
         UserDefaults.standard.set(playerName, forKey: "EOA_playerName")
     }
 

@@ -27,6 +27,12 @@ struct WinnerScene: View {
         completedLevelIndex == 0 ? 30 : [22, 16, 10, 4, 0][completedLevelIndex - 1]
     }
 
+    /// iPad landscape: a full-height image pushes the message and buttons off the page.
+    private var isShortScreen: Bool {
+        let screen = UIScreen.main.bounds
+        return isPadDevice && screen.width > screen.height
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -50,7 +56,7 @@ struct WinnerScene: View {
         Image(imageName)
             .resizable()
             .scaledToFit()
-            .frame(maxWidth: 320, maxHeight: 440)
+            .frame(maxWidth: 320, maxHeight: isShortScreen ? 240 : 440)
             .blur(radius: blurRevealed ? targetBlur : startBlur)
             .animation(.easeOut(duration: 1.4), value: blurRevealed)
             .clipShape(RoundedRectangle(cornerRadius: 14))
