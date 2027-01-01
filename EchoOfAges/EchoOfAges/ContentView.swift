@@ -10,16 +10,25 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var gameState = GameState()
-    @State private var soundManager   = SoundManager()
+    @StateObject private var gameState           = GameState()
+    @State private var soundManager              = SoundManager()
+    @State private var notificationManager       = NotificationManager()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         mainContent
             .environmentObject(gameState)
             .environment(soundManager)
+            .environment(notificationManager)
             .preferredColorScheme(.dark)
             .onChange(of: gameState.currentScreen) { _, screen in
                 soundManager.updateForScreen(screen)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    notificationManager.checkAuthorizationStatus()
+                    notificationManager.reschedule()
+                }
             }
             .onAppear {
                 gameState.soundManager = soundManager
