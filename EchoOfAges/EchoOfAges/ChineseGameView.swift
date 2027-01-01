@@ -246,6 +246,7 @@ struct ChineseGameView: View {
                     .padding(.horizontal, 16)
                     Spacer()
                 }
+                .frame(width: geo.size.width - leftW - 1)
             }
         }
     }
@@ -319,6 +320,7 @@ struct ChineseGameView: View {
                 .font(EgyptFont.body(13))
                 .foregroundStyle(Color.stoneDark.opacity(0.75))
                 .lineSpacing(3)
+                .minimumScaleFactor(0.85)  // Short iPads in landscape
                 .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -560,11 +562,19 @@ struct ChineseGameView: View {
                 .foregroundStyle(Color.stoneLight)
                 .tracking(2)
 
-            HStack(spacing: 8) {
-                ForEach(level.pieces) { piece in
-                    palettePieceButton(piece: piece)
+            // The roomiest arrangement that fits. Six pieces are wider than the iPad's
+            // side column and the iPhone's panel at full size.
+            ViewThatFits(in: .horizontal) {
+                pieceRow(level.pieces, spacing: 8, inset: 4)
+                pieceRow(level.pieces, spacing: 4)
+                pieceRow(level.pieces, spacing: 3, cellSize: 10)
+                VStack(spacing: 4) {
+                    let half = (level.pieces.count + 1) / 2
+                    pieceRow(Array(level.pieces.prefix(half)), spacing: 4)
+                    pieceRow(Array(level.pieces.dropFirst(half)), spacing: 4)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
             .padding(.horizontal, 2)
 
@@ -614,8 +624,20 @@ struct ChineseGameView: View {
 
     // MARK: - Palette Piece Button
 
+    private func pieceRow(_ pieces: [ChineseBoxPiece], spacing: CGFloat,
+                          inset: CGFloat = 0, cellSize: CGFloat = 12) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(pieces) { piece in
+                palettePieceButton(piece: piece, inset: inset, cellSize: cellSize)
+            }
+        }
+    }
+
     @ViewBuilder
-    private func palettePieceButton(piece: ChineseBoxPiece) -> some View {
+    private func palettePieceButton(piece: ChineseBoxPiece, inset: CGFloat,
+                                    cellSize: CGFloat) -> some View {
+        // The longest piece is four cells
+        let side = cellSize * 4 + 2
         let isPlaced    = gameState.chinesePlacedPieces[piece.id] != nil
         let isSelected  = gameState.chineseSelectedPieceId == piece.id
         let rotation    = isSelected ? gameState.chineseArmedRotation : 0
@@ -626,7 +648,7 @@ struct ChineseGameView: View {
         }) {
             VStack(spacing: 6) {
                 ZStack {
-                    pieceShape(piece: piece, rotation: rotation, cellSize: 12)
+                    pieceShape(piece: piece, rotation: rotation, cellSize: cellSize)
                         .opacity(isPlaced ? 0.35 : 1.0)
 
                     if isPlaced {
@@ -635,7 +657,7 @@ struct ChineseGameView: View {
                             .foregroundStyle(warmGold.opacity(0.80))
                     }
                 }
-                .frame(width: 50, height: 50, alignment: .center)
+                .frame(width: side, height: side, alignment: .center)
 
                 Text(piece.name)
                     .font(.system(size: 14))
@@ -648,7 +670,7 @@ struct ChineseGameView: View {
                     .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.50 : 0.85))
             }
             .padding(.vertical, 10)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, inset)
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(isSelected
