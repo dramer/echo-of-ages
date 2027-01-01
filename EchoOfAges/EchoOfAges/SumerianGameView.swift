@@ -302,7 +302,7 @@ struct SumerianGameView: View {
                 .frame(height: 1)
                 .padding(.vertical, 2)
             Text(level.scribes.isEmpty
-                 ? "Deduce the cipher key from the anchor stones, then decode every blank"
+                 ? "Deduce the cipher key from the anchor stones and the descent from AN to A, then decode every blank"
                  : "Read the testimonies, cross-check against the anchor stones, decode the tablet, then name the truth-teller")
                 .font(EgyptFont.body(16))
                 .foregroundStyle(clayDark.opacity(0.72))
@@ -529,7 +529,7 @@ struct SumerianGameView: View {
                 helpRow(number: "1", title: "Read the anchor stones",
                         body: "One or more decoded positions are pre-revealed in the tablet. Each is a confirmed pairing — physical evidence that cannot be wrong.")
                 helpRow(number: "2", title: "Find the contradiction",
-                        body: "Each scribe claims a complete cipher key. Compare their claims against the anchor. A liar will have at least one claim that contradicts the anchored evidence. Eliminate them.")
+                        body: "Each scribe claims a complete cipher key. Compare their claims against the anchor. A liar either contradicts an anchor or turns two different signs into the same one, which a true cipher never does. Eliminate them.")
                 helpRow(number: "3", title: "Decode the tablet",
                         body: "Use the surviving scribe's claims to decode each blank cell. Tap a blank cell, then tap the symbol you believe it decodes to. The Impressions Known panel tracks every pairing you've placed.")
                 helpRow(number: "4", title: "Decipher",
@@ -541,9 +541,11 @@ struct SumerianGameView: View {
                         body: "Two decoded positions are already revealed. Each gives you one confirmed cipher pairing — which encoded symbol maps to which decoded symbol.")
                 helpRow(number: "2", title: "Identify unused mappings",
                         body: "List the encoded symbols not yet explained. List the decoded symbols not yet assigned. In a one-to-one cipher, each remaining input takes exactly one remaining output.")
-                helpRow(number: "3", title: "Decode the tablet",
+                helpRow(number: "3", title: "Follow the descent",
+                        body: "The cipher is a single chain. Starting at AN, each sign becomes the next, through all five signs, and A comes last before returning to AN. Fit the anchors into that chain.")
+                helpRow(number: "4", title: "Decode the tablet",
                         body: "Tap a blank cell, then tap the matching symbol in the palette. The Impressions Known panel tracks what you've discovered.")
-                helpRow(number: "4", title: "Decipher",
+                helpRow(number: "5", title: "Decipher",
                         body: "When all blanks are filled, tap Decipher to check your work.")
             }
 

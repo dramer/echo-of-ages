@@ -867,7 +867,7 @@ struct ChineseGameView: View {
             .padding(.bottom, 14)
 
             chineseHelpRow(number: "1", title: "Select a piece from the tray",
-                           body: "Tap any wooden piece at the bottom to select it. The selected piece is highlighted. Some pieces carry a foreign mark carved into the wood — pay attention to where they land.")
+                           body: "Tap any wooden piece at the bottom to select it. The selected piece is highlighted. Two pieces on the first tray carry a foreign mark. The tray opens only when those two marks end up side by side.")
             chineseHelpRow(number: "2", title: "Rotate before placing",
                            body: "Tap the Rotate button to turn the selected piece 90° clockwise. Pieces can be rotated up to three times.")
             chineseHelpRow(number: "3", title: "Drag the piece onto the board",

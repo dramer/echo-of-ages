@@ -219,11 +219,11 @@ extension ChineseBoxLevel {
         id: 1,
         title: "The Turning Pieces",
         subtitle: "One shape, two facings",
-        lore: "The master sets a long plank above the tray and two hook-pieces beside it. They are the same hook — one faces dawn, one faces dusk. Only by turning do they reveal their place.",
+        lore: "The master sets a long plank above the tray and two hook-pieces beside it. They are the same hook — one faces dawn, one faces dusk. Only by turning do they reveal their place. Two of the pieces carry a mark from another land. In the finished tray, those two marks sit side by side.",
         inscriptions: [
             "Study what the long strip leaves behind. It spans the top row entirely — whatever it covers is settled. What remains below shapes the two hook-pieces, which are identical in form but cannot face the same direction. Find what the strip cannot touch, and the hooks place themselves.",
             "Two hooks, one shape — yet they cannot face the same direction.",
-            "Turn the hook until the corner it seeks becomes clear."
+            "Strip and hook each carry a foreign mark. The tray is only right when the two marks touch, so turn and swap the pieces until they do."
         ],
         rows: 3, cols: 4,
         pieces: [
@@ -287,7 +287,7 @@ extension ChineseBoxLevel {
         id: 2,
         title: "The Four Shapes",
         subtitle: "No two pieces alike",
-        lore: "Four distinct pieces of wood rest beside the tray. Each has a different name, a different length, a different turning. The tray accepts all four — but only in one arrangement.",
+        lore: "Four distinct pieces of wood rest beside the tray. Each has a different name, a different length, a different turning. The tray accepts all four — but only when each is turned the right way.",
         inscriptions: [
             "One shape claims the top row completely. Below it, the nail-piece descends from the right, the hook sweeps the second row, and the short strip fills the final gap. Let each piece find its own fixed corner before placing the next.",
             "The hook sweeps the second row. The small strip fills what remains.",

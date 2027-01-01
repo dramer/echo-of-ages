@@ -98,7 +98,7 @@ struct EgyptianNudge: View {
                                 .background(Capsule().fill(Color.black.opacity(0.30)))
                         }
                     }
-                    .padding(.top, 58)
+                    .padding(.top, 104)   // below the header, clear of its "?" button
                     .padding(.trailing, 16)
                     Spacer()
                 }
@@ -164,7 +164,7 @@ struct EgyptianNudge: View {
         let cardY: CGFloat = placeAbove
             ? sl.minY - kArrowSize - kCardGap - estimatedCardH
             : placeBeside
-                ? max(sl.minY, kScreenPad + 80)          // clear of the header and Skip
+                ? max(sl.minY, kScreenPad + 80)          // clear of the header
                 : sl.maxY + kArrowSize + kCardGap
 
         // Card horizontal origin — centre on spotlight (or sit beside it), clamp to screen

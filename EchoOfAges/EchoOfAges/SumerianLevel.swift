@@ -26,7 +26,7 @@
 //   L2 — 4 symbols, 1 anchor, 3 scribes (2 wrong — one contradicts anchor)
 //   L3 — 4 symbols, 2 anchors, 3 scribes (2 wrong — each caught by a different anchor)
 //   L4 — 5 symbols, 2 anchors, 3 scribes (bijection violation visible in cipher panel)
-//   L5 — 5 symbols, 2 anchors, no scribes — pure elimination
+//   L5 — 5 symbols, 2 anchors, no scribes — anchors plus the order of the descent
 
 import Foundation
 
@@ -187,21 +187,21 @@ extension SumerianLevel {
     // Scribes (each gives all 3 claims + foreign mark):
     //   Enlil-bani (true):    AN→KI ✓  KI→A ✓   A→AN ✓   mark=𓊹 ✓
     //   Nanna-iddin (false):  AN→A  ✗  KI→AN ✗  A→KI ✗   mark=𓊽 ✗  ← anchor catches AN→A
-    //   Ur-Nammu (false):     AN→KI ✓  KI→AN ✗  A→KI ✗   mark=𓃭 ✗  ← anchor doesn't catch; try it
+    //   Ur-Nammu (false):     AN→KI ✓  KI→AN ✗  A→KI ✗   mark=𓃭 ✗  ← KI used twice
     //
     // Deduction: Nanna-iddin contradicts anchor (AN→KI). Ur-Nammu agrees with anchor
-    // but his KI→AN is wrong — the player discovers this when Decipher fails.
+    // but turns both AN and A into KI, which a one-to-one cipher cannot do.
     // ─────────────────────────────────────────────────
     static let level1 = SumerianLevel(
         id: 1,
         title: "Tablet of Ur-Namma",
         subtitle: "The Sworn Testimonies",
-        lore: "The law code of Ur-Namma is the oldest written law on earth. His scribes encoded their records using a substitution cipher. Three scribes have been called to testify. One anchor position is already revealed — a confirmed pairing pressed into the clay. Select the testimony you believe, unlock the tablet, and begin decoding. If you are wrong, Decipher will tell you.",
+        lore: "The law code of Ur-Namma is the oldest written law on earth. His scribes encoded their records using a substitution cipher. Three scribes have been called to testify. One anchor position is already revealed — a confirmed pairing pressed into the clay. A true cipher never turns two signs into the same one. Find the testimony that breaks neither the anchor nor that law, and decode by it.",
         inscriptions: [
             "One position on the tablet is already deciphered — an anchor stone showing one true substitution. Compare it against what each scribe claims for that same symbol. A scribe who contradicts physical evidence has been paid to lie.",
-            "Two scribes agree with the anchor. One does not — eliminate him immediately. Between the remaining two, their cipher keys differ on what KI becomes. Select one and decode. Decipher will confirm or deny your choice.",
-            "If Decipher flags errors, switch to the other testimony. The tablet will reset. Apply the new key and decode again.",
-            "I identified the liar at the anchor stone and chose between the two remaining scribes. One of them also named the foreign mark found on the last Egyptian stone — pressed apart from the inscription, unattached to any word."
+            "Two scribes agree with the anchor. One does not — eliminate him immediately. Now read the remaining two keys for a sign that appears twice among the answers. In a true cipher, no two signs may become the same one.",
+            "Both liars can be named before a single blank is filled. Decode with the key that is left, and Decipher will only confirm what you already know.",
+            "I caught one liar at the anchor stone and the other by the sign he used twice. The honest scribe also named the foreign mark found on the last Egyptian stone — pressed apart from the inscription, unattached to any word."
         ],
         symbols: [.an, .ki, .a],
         encodedSequence: [.an, .ki, .a, .an, .ki, .a],
@@ -220,8 +220,8 @@ extension SumerianLevel {
                 foreignMarkSymbol: "𓊽", foreignMarkCorrect: false),
             SumerianScribe(id: 3, name: "Ur-Nammu", title: "Palace Record Keeper",
                 claims: [ScribeClaim(encoded: .an, decoded: .ki, isTrue: true),   // matches anchor
-                         ScribeClaim(encoded: .ki, decoded: .an, isTrue: false),  // wrong — only Decipher reveals
-                         ScribeClaim(encoded: .a,  decoded: .ki, isTrue: false)],
+                         ScribeClaim(encoded: .ki, decoded: .an, isTrue: false),  // wrong
+                         ScribeClaim(encoded: .a,  decoded: .ki, isTrue: false)],  // KI used twice
                 foreignMarkSymbol: "𓃭", foreignMarkCorrect: false)
         ],
         foreignMarkGate: ForeignMarkGate(
@@ -253,21 +253,21 @@ extension SumerianLevel {
     //   Ur-Enlil (false):   AN→UD ✗  KI→A  ✗  UD→KI ✗  A→AN ✓ (1 accidentally correct)
     //                       ← anchor catches AN→UD immediately
     //   Nanna-ama (false):  AN→KI ✓  KI→AN ✗  UD→KI ✗  A→UD ✗
-    //                       ← matches anchor; only Decipher reveals the error
+    //                       ← matches anchor, but turns both AN and UD into KI
     //
-    // Deduction: Ur-Enlil contradicts anchor. Ninlil-ama and Nanna-ama both match it.
-    // Player picks between the two; wrong one fails on Decipher.
+    // Deduction: Ur-Enlil contradicts anchor. Ninlil-ama and Nanna-ama both match it,
+    // but Nanna-ama uses KI twice, which a one-to-one cipher cannot do.
     // ─────────────────────────────────────────────────
     static let level2 = SumerianLevel(
         id: 2,
         title: "Temple of Nanna",
         subtitle: "The Half-Key",
-        lore: "The Moon god Nanna's priests encoded their temple records with a four-sign substitution. Three scribes have testified. One anchor position reveals a confirmed pairing. One scribe contradicts it immediately — eliminate him. Between the remaining two, select the testimony you believe and decode the tablet.",
+        lore: "The Moon god Nanna's priests encoded their temple records with a four-sign substitution. Three scribes have testified. One anchor position reveals a confirmed pairing. One scribe contradicts it immediately — eliminate him. Of the remaining two, one turns two different signs into the same sign, which no true cipher can do. Decode with the other.",
         inscriptions: [
             "The anchor at position one shows you what AN truly becomes. One scribe contradicts this directly — he is the liar. The other two both agree with the anchor but differ on what KI, UD, and A become.",
-            "Select one of the two consistent testimonies and decode the tablet. Decipher will confirm your choice. If it fails, switch to the other testimony — the tablet resets and you try again with the new cipher key.",
-            "Four symbols, four substitutions. The full key is in one of the testimonies. Trust the anchor to eliminate one scribe. Trust Decipher to confirm the other.",
-            "The moon's light revealed the liar at the first stone. Between the remaining two testimonies, I chose the one whose KI-claim felt consistent with the pattern. Decipher confirmed it."
+            "Look down each remaining key at what the signs become. Four signs must become four different signs. One scribe gives the same answer twice.",
+            "Four symbols, four substitutions. The full key is in one of the testimonies. Trust the anchor to eliminate one scribe, and the count of signs to eliminate another.",
+            "The moon's light revealed the liar at the first stone. The second liar had made two signs into KI, and I nearly missed it. Decipher confirmed the testimony that was left."
         ],
         symbols: [.an, .ki, .a, .ud],
         encodedSequence: [.an, .a, .ud, .ki, .an, .ki, .a, .ud],
@@ -288,7 +288,7 @@ extension SumerianLevel {
                 foreignMarkSymbol: nil, foreignMarkCorrect: true),
             SumerianScribe(id: 3, name: "Nanna-ama", title: "Tablet House Warden",
                 claims: [ScribeClaim(encoded: .an, decoded: .ki, isTrue: true),   // matches anchor
-                         ScribeClaim(encoded: .ki, decoded: .an, isTrue: false),  // wrong — Decipher reveals
+                         ScribeClaim(encoded: .ki, decoded: .an, isTrue: false),  // KI used twice, see UD
                          ScribeClaim(encoded: .ud, decoded: .ki, isTrue: false),
                          ScribeClaim(encoded: .a,  decoded: .ud, isTrue: false)],
                 foreignMarkSymbol: nil, foreignMarkCorrect: true)
@@ -434,20 +434,20 @@ extension SumerianLevel {
     // Sol:   UD  GAL AN  KI  A    UD  GAL A    AN  KI  GAL UD
     // Anchors: {0} AN→UD  |  {1} KI→GAL
     //
-    // No scribes. Pure deduction from 2 anchors + bijection elimination.
-    //   Known: AN→UD, KI→GAL. Outputs used: UD, GAL.
-    //   Remaining inputs: A, UD, GAL. Remaining outputs: AN, KI, A.
-    //   From structure: UD→KI, A→AN, GAL→A (only valid bijection).
+    // No scribes. Two anchors leave six possible keys, so the clues add the descent:
+    //   starting at AN, each sign becomes the next, through all five, and A is the last.
+    //   AN→UD starts the chain, KI→GAL must stay together, and A ends it, so the order
+    //   is AN→UD→KI→GAL→A→AN. This is the only key that fits.
     // ─────────────────────────────────────────────────
     static let level5 = SumerianLevel(
         id: 5,
         title: "The Great Descent",
         subtitle: "Inanna's Silence",
-        lore: "Inanna descended through seven gates. At each she surrendered one truth — until at the bottom she held nothing and understood everything. The scribes who kept her cipher have gone. No testimony remains. Only two anchor stones are pressed into the clay. From them, and from the structure of the cipher itself, everything must be deduced.",
+        lore: "Inanna descended through seven gates. At each she surrendered one truth — until at the bottom she held nothing and understood everything. The scribes who kept her cipher have gone. No testimony remains. Only two anchor stones are pressed into the clay. But the cipher is itself a descent: from heaven, AN, each sign becomes the next, through all five signs without repeating, until water, A, the last, becomes heaven again.",
         inscriptions: [
             "Two anchor positions are revealed — the only evidence remaining. Each gives one confirmed pairing. Write them down. Five inputs, five outputs, two already known. Three pairs remain to be found.",
             "Identify the three remaining inputs — the encoded signs not yet explained. Identify the three remaining outputs — the decoded signs not yet assigned. Each remaining input takes one remaining output. Eliminate impossible arrangements.",
-            "Look at the tablet. Where does each unknown encoded sign appear? If you tentatively assign an output to an input, does the resulting decoded sequence remain internally consistent? Every encoded sign must decode to the same value wherever it appears.",
+            "The cipher is one unbroken descent. Begin at AN, heaven. See what it becomes, then see what that sign becomes, and go on. You must pass through all five signs, each once. The last is A, water, and water becomes heaven again. Join the two anchors into that chain and only one order is left.",
             "Inanna gave up everything to gain understanding. Here: the testimonies are gone, the witnesses have fled. Only the marks in the clay remain. The cipher yields its last secret not through trust — but through logic alone."
         ],
         symbols: [.an, .ki, .a, .ud, .gal],
