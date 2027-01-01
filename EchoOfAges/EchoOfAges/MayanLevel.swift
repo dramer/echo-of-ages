@@ -241,7 +241,7 @@ extension MayanLevel {
             newGlyphs: [.kin, .imix, .ik, .tzolk, .haab],
             artifact: "sun.max.fill",
             journalTitle: "The First Sunrise",
-            journalBody: "The tablet was pristine. Cleaner than anything we'd found in the Egyptian chamber — as if it had been sealed the same morning it was carved. The five glyphs ran in a perfect line, then repeated, with two positions left deliberately blank. A test, the priest's notes said. They gave students this tablet first. If you could not complete a single cycle, you were not ready to learn time."
+            journalBody: "The tablet was pristine. Cleaner than any of the Egyptian stones — as if it had been sealed the same morning it was carved. The five glyphs ran in a perfect line, then repeated, with two positions left deliberately blank. A test, the priest's notes said. They gave students this tablet first. If you could not complete a single cycle, you were not ready to learn time."
         )
     }
 
@@ -276,7 +276,7 @@ extension MayanLevel {
             newGlyphs: [],
             artifact: "calendar.circle.fill",
             journalTitle: "The Two Wheels",
-            journalBody: "The second tablet was mounted beside the first on the chamber wall, but carved by a different hand — lighter strokes, more confident. Two rows instead of one. I didn't understand at first. I kept trying to find a relationship between the rows, some hidden correspondence. There was none. They were simply two independent clocks, running at different speeds, recorded side by side because that is how you read time: all the wheels together, each one on its own terms."
+            journalBody: "The second tablet lay beside the first, but it was carved by a different hand — lighter strokes, more confident. Two rows instead of one. I didn't understand at first. I kept trying to find a relationship between the rows, some hidden correspondence. There was none. They were simply two independent clocks, running at different speeds, recorded side by side because that is how you read time: all the wheels together, each one on its own terms."
         )
     }
 

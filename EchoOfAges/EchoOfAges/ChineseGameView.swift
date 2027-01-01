@@ -391,92 +391,13 @@ struct ChineseGameView: View {
         ZStack {
             if let pieceId = occupantId,
                let piece = level.pieces.first(where: { $0.id == pieceId }) {
-                // Occupied cell — piece color
-                let placement = gameState.chinesePlacedPieces[pieceId]
-                let gateMark  = placement.flatMap { piece.gateMarkBoardCell(at: $0) }
-                let isMarkCell = gateMark.map { $0.row == row && $0.col == col } ?? false
-                let glowing   = isMarkCell && glowGateCells
-                let markError = isMarkCell && gameState.chineseGateMarkError
-
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(markError
-                          ? Color.red.opacity(0.55)
-                          : Color(hex: piece.colorHex) ?? warmGold)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(markError
-                                    ? Color.red.opacity(0.85)
-                                    : Color.black.opacity(0.20),
-                                    lineWidth: markError ? 1.5 : 0.5)
-                    )
-                    .shadow(color: glowing
-                            ? Color.white.opacity(0.90)
-                            : (markError ? Color.red.opacity(0.60) : Color.black.opacity(0.25)),
-                            radius: glowing ? 10 : (markError ? 8 : 2), x: 0, y: 1)
-                    .padding(1)
-                    .animation(.easeInOut(duration: 0.25), value: markError)
-
-                if isMarkCell, let symbol = gateMark?.symbol {
-                    // Gate mark carved into the wood — larger than piece name
-                    Text(symbol)
-                        .font(.system(size: cs * 0.46))
-                        .foregroundStyle(markError
-                                         ? Color.white.opacity(0.95)
-                                         : Color.black.opacity(glowing ? 0.90 : 0.55))
-                        .shadow(color: glowing ? Color.white.opacity(0.80) : .clear,
-                                radius: 6, x: 0, y: 0)
-                } else {
-                    // Piece name character (small, centered)
-                    Text(piece.name)
-                        .font(.system(size: cs * 0.28, weight: .semibold))
-                        .foregroundStyle(Color.black.opacity(0.35))
-                }
+                occupiedCell(piece: piece, row: row, col: col, cellSize: cs)
             } else {
-                // Empty cell — also highlight red on verify error
-                let emptyIsError = isError || showVerifyError
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(emptyIsError
-                          ? Color.red.opacity(0.35)
-                          : emptyCell)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(emptyIsError
-                                    ? Color.red.opacity(0.70)
-                                    : cellBorder,
-                                    lineWidth: 1)
-                    )
-                    .padding(1)
+                emptyBoardCell(isError: isError || showVerifyError)
             }
 
-            // Ghost overlay — shown while dragging a piece from the palette
-            if let dId = draggedPieceId,
-               let anchor = ghostAnchor,
-               let piece = level.pieces.first(where: { $0.id == dId }),
-               occupantId == nil {
-                let rotation = gameState.chineseArmedRotation
-                let pieceCells = piece.cells(rotation: rotation)
-                let isGhostCell = pieceCells.contains(where: {
-                    anchor.row + $0.0 == row && anchor.col + $0.1 == col
-                })
-                if isGhostCell {
-                    let proposed = ChinesePiecePlacement(
-                        row: anchor.row, col: anchor.col, rotation: rotation)
-                    let valid = level.isValidPlacement(
-                        piece: piece, proposed: proposed,
-                        existing: gameState.chinesePlacedPieces)
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(valid
-                              ? Color.green.opacity(0.50)
-                              : Color.red.opacity(0.50))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(valid
-                                        ? Color.green.opacity(0.80)
-                                        : Color.red.opacity(0.80),
-                                        lineWidth: 1.5)
-                        )
-                        .padding(1)
-                }
+            if occupantId == nil {
+                ghostCell(row: row, col: col)
             }
         }
         .frame(width: cs, height: cs)
@@ -484,6 +405,97 @@ struct ChineseGameView: View {
         .onTapGesture {
             handleBoardTap(row: row, col: col, board: board)
         }
+    }
+
+    // The cell is split into small views with explicitly typed styles because the compiler
+    // gives up type-checking it as one expression (Xcode 27).
+
+    /// A cell covered by a placed piece, with its gate mark or its name.
+    @ViewBuilder
+    private func occupiedCell(piece: ChineseBoxPiece, row: Int, col: Int, cellSize cs: CGFloat) -> some View {
+        let placement: ChinesePiecePlacement? = gameState.chinesePlacedPieces[piece.id]
+        let gateMark = placement.flatMap { piece.gateMarkBoardCell(at: $0) }
+        let isMarkCell: Bool = gateMark.map { $0.row == row && $0.col == col } ?? false
+        let glowing: Bool = isMarkCell && glowGateCells
+        let markError: Bool = isMarkCell && gameState.chineseGateMarkError
+
+        let woodColor: Color = Color(hex: piece.colorHex) ?? warmGold
+        let fill: Color = markError ? Color.red.opacity(0.55) : woodColor
+        let stroke: Color = markError ? Color.red.opacity(0.85) : Color.black.opacity(0.20)
+        let strokeWidth: CGFloat = markError ? 1.5 : 0.5
+        let restingShadow: Color = markError ? Color.red.opacity(0.60) : Color.black.opacity(0.25)
+        let shadow: Color = glowing ? Color.white.opacity(0.90) : restingShadow
+        let restingRadius: CGFloat = markError ? 8 : 2
+        let shadowRadius: CGFloat = glowing ? 10 : restingRadius
+
+        RoundedRectangle(cornerRadius: 6)
+            .fill(fill)
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(stroke, lineWidth: strokeWidth)
+            )
+            .shadow(color: shadow, radius: shadowRadius, x: 0, y: 1)
+            .padding(1)
+            .animation(.easeInOut(duration: 0.25), value: markError)
+
+        if isMarkCell, let symbol = gateMark?.symbol {
+            // Gate mark carved into the wood — larger than piece name
+            let carved: Color = Color.black.opacity(glowing ? 0.90 : 0.55)
+            let markColor: Color = markError ? Color.white.opacity(0.95) : carved
+            let markGlow: Color = glowing ? Color.white.opacity(0.80) : Color.clear
+            Text(symbol)
+                .font(.system(size: cs * 0.46))
+                .foregroundStyle(markColor)
+                .shadow(color: markGlow, radius: 6, x: 0, y: 0)
+        } else {
+            // Piece name character (small, centered)
+            Text(piece.name)
+                .font(.system(size: cs * 0.28, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(0.35))
+        }
+    }
+
+    /// An uncovered cell — highlighted red on a verify error.
+    private func emptyBoardCell(isError: Bool) -> some View {
+        let fill: Color = isError ? Color.red.opacity(0.35) : emptyCell
+        let stroke: Color = isError ? Color.red.opacity(0.70) : cellBorder
+        return RoundedRectangle(cornerRadius: 4)
+            .fill(fill)
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(stroke, lineWidth: 1)
+            )
+            .padding(1)
+    }
+
+    /// Ghost overlay — shown while dragging a piece from the palette.
+    @ViewBuilder
+    private func ghostCell(row: Int, col: Int) -> some View {
+        if let valid = ghostValidity(row: row, col: col) {
+            let tint: Color = valid ? Color.green : Color.red
+            RoundedRectangle(cornerRadius: 6)
+                .fill(tint.opacity(0.50))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(tint.opacity(0.80), lineWidth: 1.5)
+                )
+                .padding(1)
+        }
+    }
+
+    /// Whether the dragged piece would fit, or nil if it does not cover this cell.
+    private func ghostValidity(row: Int, col: Int) -> Bool? {
+        guard let dId = draggedPieceId,
+              let anchor = ghostAnchor,
+              let piece = level.pieces.first(where: { $0.id == dId }) else { return nil }
+        let rotation = gameState.chineseArmedRotation
+        let coversCell = piece.cells(rotation: rotation).contains {
+            anchor.row + $0.0 == row && anchor.col + $0.1 == col
+        }
+        guard coversCell else { return nil }
+        let proposed = ChinesePiecePlacement(row: anchor.row, col: anchor.col, rotation: rotation)
+        return level.isValidPlacement(piece: piece, proposed: proposed,
+                                      existing: gameState.chinesePlacedPieces)
     }
 
     // MARK: - Board Tap Handling

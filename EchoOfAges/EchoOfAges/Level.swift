@@ -85,9 +85,9 @@ struct GridPosition: Hashable, Equatable {
 // adds a different constraint — and a different way of thinking about the puzzle.
 //
 //  .standard       L1, L4  — Scan rows and columns. Classic.
-//  .noAdjacent     L2      — Scan neighbors. No symbol touches a twin.
+//  .noAdjacent     L2      — Row and column rule, taught by scanning neighbors first.
 //  .hiddenRegions  L3      — Scan hidden chambers. Regions not shown on-screen.
-//  .pureDeduction  L5      — Only five anchors. All else follows from logic alone.
+//  .pureDeduction  L5      — As few anchors as possible. All else follows from logic alone.
 
 enum PuzzleVariant {
     case standard
@@ -101,11 +101,11 @@ enum PuzzleVariant {
         case .standard:
             return "Each symbol appears once per row and column"
         case .noAdjacent:
-            return "No symbol may touch the same symbol on any side"
+            return "Each symbol appears once per row and column — so no twins ever touch"
         case .hiddenRegions:
             return "Row, column, and hidden chamber each hold every symbol once"
         case .pureDeduction:
-            return "Five anchors remain — all else must be deduced"
+            return "Only a handful of anchors remain — all else must be deduced"
         }
     }
 
@@ -115,11 +115,11 @@ enum PuzzleVariant {
         case .standard:
             return "Tap any empty cell, then choose a glyph from the palette. Each glyph must appear exactly once in every row and every column — no repeats."
         case .noAdjacent:
-            return "Remember — no symbol may sit directly beside the same symbol. Before placing a glyph, check the four cells around it: left, right, above, below."
+            return "Each symbol appears exactly once in every row and every column. A quick first check: look at the four cells around an empty one — left, right, above, below. None of them can share its symbol."
         case .hiddenRegions:
             return "This tablet is divided into four hidden chambers. Each chamber, like each row and column, must contain every symbol exactly once. Can you sense where the invisible boundaries fall?"
         case .pureDeduction:
-            return "Only five stones are fixed. Start there — mark what each row and column still needs, then follow the chain of certainty outward, one step at a time."
+            return "Very few stones are fixed. Start there — mark what each row and column still needs, then follow the chain of certainty outward, one step at a time."
         }
     }
 }
@@ -183,7 +183,10 @@ struct Level: Identifiable {
 //
 // Solutions are verified Latin squares (no cyclic-shift patterns).
 // Fixed cells are placed off-diagonal to vary the visual starting point.
-// Inscriptions describe BOTH positional clues AND the variant rule in narrative form.
+// EgyptianGenerator replaces the solution and the fixed cells on every visit (the boards below
+// are templates, and some have more than one answer), so text here
+// (lore, inscriptions, journal entries) must never describe a particular cell or arrangement.
+// The first inscription of each level starts with that level's acrostic letter (T-R-U-N-K).
 // decodedMessage is the narrative text revealed upon solving each inscription.
 //
 // Verification key: E=eye O=owl W=water L=lion S=sky
@@ -212,9 +215,9 @@ extension Level {
         lore: "Deep within the tomb of the master scribe Kha, three sacred symbols await their proper arrangement. The priests left them scattered as a test of worthiness. Only one who reads the fixed stones carefully may unlock the seal.",
         inscriptions: [
             "The guardian symbol always opens a new line of thought. The Egyptians placed their watcher at every threshold — physical and spiritual.",
-            "The Eye and the Owl never share a line in this tomb. One governs the day, one the night. Kha's scribes kept them apart as the priests decreed.",
+            "Every row holds the Eye, the Owl and the Water once each. So does every column. Kha's scribes allowed no exceptions.",
             "Three forces in perfect balance. Each appears once in every direction of the inscription — to repeat a force on a single line was considered blasphemy.",
-            "I noticed: the symbol for life appears below the symbol for knowledge, never beside it. The water follows the owl."
+            "I found my footing in a line that already held two carved stones. When two of three symbols are known, the third has nowhere else to be."
         ],
         rows: 3,
         cols: 3,
@@ -266,12 +269,12 @@ extension Level {
         civilization: .egyptian,
         title: "Chamber of Ra",
         subtitle: "The Solar Seal",
-        lore: "The sun god Ra guards this chamber with four powerful symbols. Each glyph stands alone — no symbol may stand directly beside another of the same kind. Read each cell's neighbors carefully, and the arrangement will reveal itself.",
+        lore: "The sun god Ra guards this chamber with four powerful symbols. Each appears once in every row and once in every column, so no symbol ever stands directly beside another of its kind. Look first at the neighbors of an empty cell, then along its whole row and column.",
         inscriptions: [
-            "Ra's four symbols surround themselves with difference. No symbol may touch another of its own kind on any shared edge. The Eye in the top-left corner tells you immediately: the cells to its right and below it cannot hold the Eye.",
-            "In Ra's temple, each symbol is surrounded on all four sides by different symbols. The Lion at the fixed position in row two — look at every cell that borders it. None may be the Lion.",
-            "Think of each glyph as a sentinel who cannot stand beside a twin. When you are uncertain about a cell, look at its four neighbors. If you can name three of them, the fourth reveals itself.",
-            "Four sacred forces, each an island unto itself. No symbol touches another of its own kind, left nor right, above nor below. Follow any glyph across the stone — it is always surrounded by difference."
+            "Ra's four symbols surround themselves with difference. Choose any carved stone: the cells to its left and right, above and below, cannot hold the same symbol. Nor can any other cell in its row or its column.",
+            "In Ra's temple, the neighbors are only the first test. Once they have ruled out what they can, follow the whole row and the whole column to the edge of the stone.",
+            "Think of each glyph as a sentinel who will not share a row or a column with a twin. When you are uncertain about a cell, list every symbol already standing in its row and its column. If you can name three, the fourth reveals itself.",
+            "Four sacred forces, each an island unto itself. Each stands once in every row and once in every column. Follow any glyph across the stone — it is always surrounded by difference."
         ],
         rows: 4,
         cols: 4,
@@ -336,7 +339,7 @@ extension Level {
             "Unseen walls divide this hall into four equal chambers. I cannot trace their boundaries on the stone, but each quadrant must hold all four symbols exactly once — the same law that governs every row and column. The invisible walls make themselves known through contradiction.",
             "Three laws govern this tablet at once: no symbol repeats in any row, no symbol repeats in any column, and no symbol repeats within any hidden chamber. All three laws must be satisfied together.",
             "I found the hidden boundaries by reasoning from contradiction. When the row and column laws alone could not resolve a cell, an invisible chamber wall explained the restriction. The chambers make themselves known.",
-            "Begin at the fixed stones in the corners of the tablet. Ask which hidden chamber each stone belongs to — the quadrant corners are also the chamber corners. From that one certainty, the rest follows."
+            "Begin at any carved stone. Ask which hidden chamber it belongs to — each chamber is one quarter of the tablet, two cells wide and two cells tall. From that one certainty, the rest follows."
         ],
         rows: 4,
         cols: 4,
@@ -401,13 +404,13 @@ extension Level {
         civilization: .egyptian,
         title: "Sanctuary of Thoth",
         subtitle: "The Wisdom Seal",
-        lore: "Thoth, god of wisdom, devised this seal without repetition or cycle — five symbols woven in a pattern that requires careful reasoning at every step. The fixed stones are scattered across the grid; no two share a row or column with the same glyph.",
+        lore: "Thoth, god of wisdom, devised this seal with five symbols, woven in a pattern that requires careful reasoning at every step. The fixed stones are scattered across the grid. Each symbol appears once in every row and once in every column.",
         inscriptions: [
-            "Note the two fixed Sky positions: they constrain every row and column they occupy. Thoth added the Sky last of all five symbols — and yet it is the Sky that unlocks the puzzle. Begin there, and the middle cells of the grid will yield.",
+            "Note which symbol is carved most often. Each time it appears, it closes one row and one column to itself. Thoth added the Sky last of all five symbols, but the best place to begin is wherever the stone already tells you the most.",
             "Five symbols. Five sacred directions. Each appears exactly once per row and once per column. Thoth was a mathematician before he was a god.",
-            "The Water and Sky are always separated by at least one other symbol in Thoth's texts. The forty-two books say: the waters below and the heaven above must never touch directly.",
-            "The Owl appears in the second position of at least one line. Knowledge was always Thoth's second concern — wisdom came first.",
-            "I spent two days on this inscription. The Sky symbol at the known positions tells you where it cannot be in the remaining rows. Begin there."
+            "Cross the rows with the columns. A symbol that is barred from four cells of a line must stand in the fifth, even when nothing beside that cell says so.",
+            "When a row offers two possibilities, leave it and read the columns. The forty-two books say the same thing in every chapter: wisdom is knowing which question to ask first.",
+            "I spent two days on this inscription. What broke it open was the fullest line on the stone. I finished that one, and each line it crossed became easier."
         ],
         rows: 5,
         cols: 5,
@@ -457,20 +460,20 @@ extension Level {
     //   Row 3:              W    S    L    E    O
     //   Row 4:              E    L    O    S    W
     //
-    // Fixed (only 5): (0,4)=L  (1,0)=L  (2,2)=W  (3,1)=S  (4,3)=S
+    // Fixed: (0,4)=L  (1,0)=L  (2,2)=W  (3,1)=S  (4,3)=S
     // ─────────────────────────────────────────────────
     static let level5 = Level(
         id: 5,
         civilization: .egyptian,
         title: "The Final Seal",
         subtitle: "The Eternal Gate",
-        lore: "Before the gates of the Field of Reeds stands the Final Seal — the greatest test devised by the gods. Only five stones are fixed. The rest must be drawn entirely from reason. No pattern will save you here; only patience, and the knowledge earned in every chamber before.",
+        lore: "Before the gates of the Field of Reeds stands the Final Seal — the greatest test devised by the gods. Very few stones are fixed. The rest must be drawn entirely from reason. No pattern will save you here; only patience, and the knowledge earned in every chamber before.",
         inscriptions: [
-            "Know only what you are given. Champollion had the Rosetta Stone to start; I have these five fixed anchors. Each one eliminates a symbol from its row and column. Follow the chain of elimination from anchor to anchor — it is long, but it is unbroken.",
-            "The Lion appears at the threshold of the second row and closes the first. Strength guards both entrance and exit — the inscription begins and ends with power.",
+            "Know only what you are given. Champollion had the Rosetta Stone to start; I have a handful of fixed anchors. Each one eliminates a symbol from its row and column. Follow the chain of elimination from anchor to anchor — it is long, but it is unbroken.",
+            "Choose one symbol and follow it alone. It must stand once in every row and once in every column — five places in all. Mark every cell it cannot enter, and its places begin to show themselves.",
             "When I was stuck, I stopped guessing and listed only what I was certain of. Each certainty eliminated a position. The chain of deduction is long but unbroken.",
-            "The Sky glyph confirmed by position in rows three and four. From the Sky, the Water follows — they are always separated by exactly two symbols in this seal.",
-            "The priests left a note carved in the margin of the stone itself — an arrow pointing inward. Begin at the center. The outermost symbols reveal themselves last."
+            "When one symbol will take you no further, choose another. What you learned from the first is now a wall the second cannot pass through.",
+            "The priests left a note carved in the margin of the stone itself: the seal has one answer, and only one. If two seem possible, there is a law you have not yet applied."
         ],
         rows: 5,
         cols: 5,

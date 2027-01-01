@@ -115,9 +115,8 @@ struct PathGenerator {
 
             if directionalWpIndices.contains(wpIdx) {
                 // Interior directional stone — compute direction from path context
-                let pt = (pathIdx > 0 && pathIdx < path.count - 1)
-                    ? PassThroughType.from(prev: path[pathIdx - 1], at: path[pathIdx], next: path[pathIdx + 1])
-                    : PassThroughType.straightH  // fallback (shouldn't occur)
+                let pt = PassThroughType.along(path, at: pathIdx)
+                    ?? .straightH  // fallback (shouldn't occur)
                 return Waypoint(
                     id: wpIdx + 1,
                     pathIndex: pathIdx,

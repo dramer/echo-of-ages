@@ -201,7 +201,7 @@ extension SumerianLevel {
             "One position on the tablet is already deciphered — an anchor stone showing one true substitution. Compare it against what each scribe claims for that same symbol. A scribe who contradicts physical evidence has been paid to lie.",
             "Two scribes agree with the anchor. One does not — eliminate him immediately. Between the remaining two, their cipher keys differ on what KI becomes. Select one and decode. Decipher will confirm or deny your choice.",
             "If Decipher flags errors, switch to the other testimony. The tablet will reset. Apply the new key and decode again.",
-            "I identified the liar at the anchor stone and chose between the two remaining scribes. One of them also named the Egyptian foreign mark found in the ruins — pressed apart from the inscription, unattached to any word."
+            "I identified the liar at the anchor stone and chose between the two remaining scribes. One of them also named the foreign mark found on the last Egyptian stone — pressed apart from the inscription, unattached to any word."
         ],
         symbols: [.an, .ki, .a],
         encodedSequence: [.an, .ki, .a, .an, .ki, .a],

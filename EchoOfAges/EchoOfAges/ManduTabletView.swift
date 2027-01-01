@@ -503,11 +503,20 @@ struct ManduTabletView: View {
     // MARK: - Lore Note
 
     private var loreNote: some View {
-        Text("Six civilizations. Seven marks. One belongs to none of them.")
+        VStack(spacing: 8) {
+            Text("Six civilizations. Seven marks. One belongs to none of them.")
             .font(EgyptFont.bodyItalic(20))
             .foregroundStyle(ink)
             .multilineTextAlignment(.center)
             .padding(.top, 4)
+
+            if gameState.allSixCivsComplete && !gameState.masterMindIsComplete {
+                Text("The line around the rim gives the order. It is copied in your Field Diary, on the page called The Stone Tablet.")
+                    .font(EgyptFont.bodyItalic(16))
+                    .foregroundStyle(ink.opacity(0.75))
+                    .multilineTextAlignment(.center)
+            }
+        }
     }
 
     // MARK: - Dismiss helper

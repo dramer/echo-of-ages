@@ -655,9 +655,9 @@ struct MayanGameView: View {
             .padding(.bottom, 14)
 
             mayanHelpRow(number: "1", title: "Fill each calendar ring",
-                         body: "The wheel is divided into concentric rings. Each ring must be filled with the complete set of calendar glyphs — one symbol per position.")
-            mayanHelpRow(number: "2", title: "No symbol repeats within a ring",
-                         body: "Each glyph appears exactly once per ring. If a symbol is already placed in the same ring, it cannot appear again in that ring.")
+                         body: "The wheel is divided into concentric rings. Each ring carries its own short sequence of calendar glyphs, repeated all the way around. Fill every blank — one symbol per position.")
+            mayanHelpRow(number: "2", title: "Find the rhythm of each ring",
+                         body: "Symbols in a ring repeat in the same order, every two to five steps. Use the marks already shown to find how long the sequence is, then continue it through the blanks.")
             mayanHelpRow(number: "3", title: "Select and place",
                          body: "Tap a ring cell to select it, then tap a symbol in the palette below to place it. Tap Decipher to check your work — wrong cells flash red.")
             mayanHelpRow(number: "4", title: "The centre mark",

@@ -11,7 +11,7 @@
 //   .standard       — random Latin square, N fixed cells
 //   .noAdjacent     — same (any Latin square satisfies no-adjacent trivially)
 //   .hiddenRegions  — Sudoku-valid Latin square (each 2×2 quadrant unique)
-//   .pureDeduction  — minimal fixed cells (target: 5 for a 5×5 grid)
+//   .pureDeduction  — minimal fixed cells (6 is the least possible for a 5×5 grid)
 
 import Foundation
 
@@ -21,17 +21,33 @@ enum EgyptianGenerator {
 
     /// Returns a freshly generated version of `template`, preserving all narrative
     /// but replacing the solution and fixed positions with newly generated ones.
-    /// Falls back to the original static template if generation fails repeatedly.
+    /// If the target number of fixed cells can't be reached, accepts a board with more of them,
+    /// so the board always has exactly one answer.
     static func refresh(_ template: Level) -> Level {
         for _ in 0..<80 {
             if let generated = attempt(template) { return generated }
         }
-        return template
+        return attempt(template, extraFixed: .max) ?? template
+    }
+
+    /// Returns `level` with the same solution but a different set of fixed cells, used when the
+    /// player runs out of Decipher attempts. The new cells always leave exactly one answer.
+    /// Returns `level` unchanged if no other valid set is found.
+    static func reanchor(_ level: Level) -> Level {
+        for _ in 0..<80 {
+            guard let fixed = digHoles(solution: level.solution, glyphs: level.availableGlyphs,
+                                       rows: level.rows, cols: level.cols,
+                                       targetFixed: level.fixedPositions.count,
+                                       variant: level.variant),
+                  Set(fixed.keys) != level.fixedPositions else { continue }
+            return rebuild(level, solution: level.solution, fixed: fixed)
+        }
+        return level
     }
 
     // MARK: - Generation Attempt
 
-    private static func attempt(_ template: Level) -> Level? {
+    private static func attempt(_ template: Level, extraFixed: Int = 1) -> Level? {
         let glyphs = template.availableGlyphs
         let rows   = template.rows
         let cols   = template.cols
@@ -49,22 +65,28 @@ enum EgyptianGenerator {
         let target = fixedCellTarget(for: template)
         guard let fixed = digHoles(solution: solution, glyphs: glyphs,
                                    rows: rows, cols: cols,
-                                   targetFixed: target,
+                                   targetFixed: target, extraFixed: extraFixed,
                                    variant: template.variant) else { return nil }
 
         // 3. Build a new Level with the original template's narrative
-        return Level(
+        return rebuild(template, solution: solution, fixed: fixed)
+    }
+
+    /// Copies `template`'s narrative onto a new solution and set of fixed cells.
+    private static func rebuild(_ template: Level, solution: [[Glyph]],
+                                fixed: [GridPosition: Glyph]) -> Level {
+        Level(
             id:              template.id,
             civilization:    template.civilization,
             title:           template.title,
             subtitle:        template.subtitle,
             lore:            template.lore,
             inscriptions:    template.inscriptions,
-            rows:            rows,
-            cols:            cols,
-            availableGlyphs: glyphs,
+            rows:            template.rows,
+            cols:            template.cols,
+            availableGlyphs: template.availableGlyphs,
             initialGrid:     makeInitialGrid(solution: solution, fixed: fixed,
-                                             rows: rows, cols: cols),
+                                             rows: template.rows, cols: template.cols),
             fixedPositions:  Set(fixed.keys),
             solution:        solution,
             journalEntry:    template.journalEntry,
@@ -82,7 +104,7 @@ enum EgyptianGenerator {
         case 2: return 4   // 4×4  — 4 anchors
         case 3: return 4   // 4×4  — 4 anchors (Sudoku variant)
         case 4: return 7   // 5×5  — 7 anchors
-        case 5: return 5   // 5×5  — only 5 anchors (pure deduction)
+        case 5: return 5   // 5×5  — as few as possible; 6 is the least that gives one answer
         default: return 4
         }
     }
@@ -165,6 +187,7 @@ enum EgyptianGenerator {
         solution: [[Glyph]], glyphs: [Glyph],
         rows: Int, cols: Int,
         targetFixed: Int,
+        extraFixed: Int = 1,
         variant: PuzzleVariant
     ) -> [GridPosition: Glyph]? {
         var given = [GridPosition: Glyph]()
@@ -184,8 +207,8 @@ enum EgyptianGenerator {
             }
         }
 
-        // Accept if within 1 cell of the target (digging may get stuck before target)
-        return given.count <= targetFixed + 1 ? given : nil
+        // Accept if close enough to the target (digging may get stuck before reaching it)
+        return given.count - targetFixed <= extraFixed ? given : nil
     }
 
     // MARK: - Initial Grid

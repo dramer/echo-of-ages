@@ -57,14 +57,13 @@ final class GameState: ObservableObject {
     // Decipher penalty (Egyptian puzzle only)
     // After 2 failed decipher attempts the grid resets with new fixed positions.
     @Published var egyptDecipherFailCount: Int = 0
-    @Published var egyptPenaltyFixedPositions: Set<GridPosition>? = nil
     @Published var egyptPenaltyMessage: String? = nil
 
     // Progress
     @Published var unlockedJournalEntries: Set<Int> = []
 
-    // The journal entry to highlight (set when completing a level)
-    @Published var spotlightJournalId: Int? = nil
+    // The diary chapter to open next (set when completing a level in any civilization)
+    @Published var spotlightChapter: DiaryChapterID? = nil
 
     // Archaeologist's Codex — glyphs discovered so far, in encounter order
     @Published var discoveredGlyphs: [Glyph] = []
@@ -120,6 +119,34 @@ final class GameState: ObservableObject {
     // Ordered list of discovered glyphs (respects Glyph.allCases canonical order)
     var codexGlyphs: [Glyph] {
         Glyph.allCases.filter { discoveredGlyphs.contains($0) }
+    }
+
+    /// Every diary chapter the player has earned, in reading order across all six civilizations.
+    var unlockedChapters: [DiaryChapterID] {
+        CivilizationID.allCases.flatMap { civ -> [DiaryChapterID] in
+            let solved: Set<Int>
+            switch civ {
+            case .egyptian: solved = Set(decodedMessages.keys)
+            case .norse:    solved = norseUnlockedLevels
+            case .sumerian: solved = sumerianUnlockedLevels
+            case .maya:     solved = mayanUnlockedLevels
+            case .celtic:   solved = celticUnlockedLevels
+            case .chinese:  solved = chineseUnlockedLevels
+            }
+            return solved.sorted().map { DiaryChapterID(civ: civ, level: $0) }
+        }
+    }
+
+    /// Clues for the puzzle the player is working on, shown on the diary's Field Notes page.
+    var currentFieldNotes: FieldNotes {
+        switch lastActiveCivilization ?? .egyptian {
+        case .egyptian: return FieldNotes(currentLevel)
+        case .norse:    return FieldNotes(norseCurrentLevel)
+        case .sumerian: return FieldNotes(sumerianCurrentLevel)
+        case .maya:     return FieldNotes(mayanCurrentLevel)
+        case .celtic:   return FieldNotes(CelticDifficulty.all[celticCurrentLevelIndex])
+        case .chinese:  return FieldNotes(chineseCurrentLevel)
+        }
     }
 
     // All 5 chronicle entries in narrative order
@@ -413,7 +440,6 @@ final class GameState: ObservableObject {
         selectedGlyph = nil
         errorCells = []
         egyptDecipherFailCount = 0
-        egyptPenaltyFixedPositions = nil
         egyptPenaltyMessage = nil
         currentPuzzleHadDecipherError = false
         // Generate a fresh puzzle each time the player enters a level.
@@ -432,7 +458,6 @@ final class GameState: ObservableObject {
         selectedGlyph = nil
         errorCells = []
         egyptDecipherFailCount = 0
-        egyptPenaltyFixedPositions = nil
         egyptPenaltyMessage = nil
         resetGrid(for: currentLevel)
     }
@@ -529,38 +554,21 @@ final class GameState: ObservableObject {
         }
     }
 
-    /// Resets the Egyptian grid with a fresh random set of fixed positions — same solution, new anchors.
+    /// Resets the Egyptian grid with a new set of fixed positions — same solution, new anchors.
+    /// The new anchors always leave exactly one answer, because that is the only one accepted.
     private func applyDecipherPenalty() {
-        let level = currentLevel
-        let allPositions = (0..<level.rows).flatMap { row in
-            (0..<level.cols).map { col in GridPosition(row: row, col: col) }
-        }
-        // Keep the same number of fixed cells as the original level, placed in new spots
-        let fixedCount = level.fixedPositions.count
-        let shuffled = allPositions.shuffled()
-        let newFixed = Set(shuffled.prefix(fixedCount))
-
-        egyptPenaltyFixedPositions = newFixed
+        egyptCurrentLevel = EgyptianGenerator.reanchor(currentLevel)
         egyptDecipherFailCount = 0
-
-        // Rebuild the player grid: fixed cells show the solution value, rest are nil
-        var newGrid: [[Glyph?]] = Array(repeating: Array(repeating: nil, count: level.cols), count: level.rows)
-        for pos in newFixed {
-            newGrid[pos.row][pos.col] = level.solution[pos.row][pos.col]
-        }
-        playerGrid = newGrid
+        resetGrid(for: currentLevel)
         selectedGlyph = nil
         errorCells = []
 
         egyptPenaltyMessage = "Cheaters never prosper.\nThe stones have been rearranged."
     }
 
-    /// Returns true if the given position is a fixed (pre-placed) cell, accounting for any penalty reshuffle.
+    /// Returns true if the given position is a fixed (pre-placed) cell.
     func isEgyptianFixed(_ pos: GridPosition) -> Bool {
-        if let penalty = egyptPenaltyFixedPositions {
-            return penalty.contains(pos)
-        }
-        return currentLevel.isFixed(pos)
+        currentLevel.isFixed(pos)
     }
 
     // MARK: Achievement Helpers
@@ -620,7 +628,7 @@ final class GameState: ObservableObject {
         // Unlock journal entry
         let entryId = level.journalEntry.id
         unlockedJournalEntries.insert(entryId)
-        spotlightJournalId = entryId
+        spotlightChapter = DiaryChapterID(civ: .egyptian, level: level.id)
 
         // Record decoded message for the chronicle
         decodedMessages[level.id] = level.decodedMessage
@@ -925,6 +933,7 @@ final class GameState: ObservableObject {
         HapticFeedback.success()
         soundManager?.playEffect(.solve)
         norseUnlockedLevels.insert(norseCurrentLevel.id)
+        spotlightChapter = DiaryChapterID(civ: .norse, level: norseCurrentLevel.id)
         if norseCurrentLevelIndex == PathLevel.allLevels.count - 1 {
             recordKey(for: .norse)
         }
@@ -1239,6 +1248,7 @@ final class GameState: ObservableObject {
         HapticFeedback.success()
         let level = sumerianCurrentLevel
         sumerianUnlockedLevels.insert(level.id)
+        spotlightChapter = DiaryChapterID(civ: .sumerian, level: level.id)
         sumerianPendingDecodedMessage = level.decodedMessage
         if sumerianCurrentLevelIndex == SumerianLevel.allLevels.count - 1 {
             recordKey(for: .sumerian)
@@ -1894,6 +1904,7 @@ final class GameState: ObservableObject {
         clearMayanSave()
         let level = mayanCurrentLevel
         mayanUnlockedLevels.insert(level.id)
+        spotlightChapter = DiaryChapterID(civ: .maya, level: level.id)
         if mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1 {
             recordKey(for: .maya)
         }
@@ -2016,7 +2027,7 @@ final class GameState: ObservableObject {
         soundManager?.playEffect(.place)
         if level.isSolved(chinesePlacedPieces) {
             if chineseCurrentLevelIndex == 0 {
-                // Level 1 gate: the strip (ᚅ) and hook (ᛚ) marks must land
+                // Level 1 gate: the strip (ᚅ) and hook (≋) marks must land
                 // on adjacent cells. The tray has two valid packings — only one
                 // puts the marks side by side. Wrong packing: flash and reset.
                 if chineseLevel1MarksAdjacent() {
@@ -2064,6 +2075,7 @@ final class GameState: ObservableObject {
         clearChineseSave()
         let level = chineseCurrentLevel
         chineseUnlockedLevels.insert(level.id)
+        spotlightChapter = DiaryChapterID(civ: .chinese, level: level.id)
         if chineseCurrentLevelIndex == ChineseBoxLevel.allLevels.count - 1 {
             recordKey(for: .chinese)
         }
@@ -2436,6 +2448,7 @@ final class GameState: ObservableObject {
 
         // Reconstruct PathLevel from saved data
         let template = PathLevel.allLevels[norseCurrentLevelIndex]
+        let solution = save.solution.map { GridPosition(row: $0.row, col: $0.col) }
         let restoredLevel = PathLevel(
             id: template.id,
             civilization: template.civilization,
@@ -2445,12 +2458,16 @@ final class GameState: ObservableObject {
             inscriptions: template.inscriptions,
             rows: template.rows,
             cols: template.cols,
-            solution: save.solution.map { GridPosition(row: $0.row, col: $0.col) },
+            solution: solution,
             waypoints: save.waypoints.map { wp in
                 Waypoint(id: wp.id, pathIndex: wp.pathIndex,
                          position: GridPosition(row: wp.pos.row, col: wp.pos.col),
                          rune: wp.rune, runeName: wp.runeName, meaning: wp.meaning,
-                         isStart: wp.isStart, isEnd: wp.isEnd)
+                         isStart: wp.isStart, isEnd: wp.isEnd,
+                         // Carved stones have no rune. Their direction isn't in the save file,
+                         // so read it back from the path they sit on.
+                         passThrough: wp.rune.isEmpty
+                             ? PassThroughType.along(solution, at: wp.pathIndex) : nil)
             },
             blockedCells: Set(save.blocked.map { GridPosition(row: $0.row, col: $0.col) }),
             journalEntry: template.journalEntry,
@@ -2631,6 +2648,7 @@ final class GameState: ObservableObject {
         clearCelticSave()
         let levelId = celticCurrentLevelIndex + 1   // IDs are 1-based
         celticUnlockedLevels.insert(levelId)
+        spotlightChapter = DiaryChapterID(civ: .celtic, level: levelId)
         if celticCurrentLevelIndex == CelticDifficulty.all.count - 1 {
             recordKey(for: .celtic)
         }
@@ -2751,7 +2769,9 @@ final class GameState: ObservableObject {
 
         let rawKeys = UserDefaults.standard.dictionary(forKey: "EOA_discoveredKeys") as? [String: String] ?? [:]
         discoveredKeys = rawKeys.reduce(into: [CivilizationID: String]()) {
-            if let civ = CivilizationID(rawValue: $1.key) { $0[civ] = $1.value }
+            // Look the mark up again rather than trusting the saved one: Norse and Maya
+            // were given their own marks after some saves were written.
+            if let civ = CivilizationID(rawValue: $1.key) { $0[civ] = TreeOfLifeKeys.produced(by: civ) }
         }
         let rawGate = UserDefaults.standard.array(forKey: "EOA_keyGateAnswered") as? [String] ?? []
         civKeyGateAnswered = Set(rawGate.compactMap { CivilizationID(rawValue: $0) })
@@ -2815,7 +2835,7 @@ final class GameState: ObservableObject {
         discoveredGlyphs = []
         decodedMessages = [:]
         pendingDecodedMessage = ""
-        spotlightJournalId = nil
+        spotlightChapter = nil
         resetGrid(for: Level.allLevels[0])
 
         // ── Norse ─────────────────────────────────────────────────
