@@ -86,7 +86,7 @@ struct IntroView: View {
                 tabletLayer
             }
 
-            // Phase 3 — Crawl (invisible size-reader always present once in crawl phase)
+            // Phase 3 — Crawl
             if phase == .crawl {
                 crawlLayer
             }
@@ -195,30 +195,27 @@ struct IntroView: View {
     // MARK: - Phase 3: Crawl
 
     private var crawlLayer: some View {
-        ZStack(alignment: .top) {
-            // ── Invisible size reader ─────────────────────────────────────────
-            // .fixedSize forces the VStack to use its true natural height,
-            // not the height that the outer ZStack proposes to it.
-            crawlContent
-                .fixedSize(horizontal: false, vertical: true)
-                .hidden()
-                .background(
-                    GeometryReader { g in
-                        Color.clear
-                            .preference(key: CrawlHeightKey.self, value: g.size.height)
-                    }
-                )
-
-            // ── Visible scrolling content ─────────────────────────────────────
-            crawlContent
-                .offset(y: crawlOffset)
-                .opacity(crawlOpacity)
-        }
-        .onPreferenceChange(CrawlHeightKey.self) { h in
-            guard h > 0, !crawlStarted else { return }
-            contentHeight = h
-            beginScroll()
-        }
+        // The story text is several screens tall. As an overlay it scrolls over the page
+        // without stretching it, so the Skip button stays on screen.
+        Color.clear
+            .overlay(alignment: .top) {
+                crawlContent
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(
+                        GeometryReader { g in
+                            Color.clear
+                                .preference(key: CrawlHeightKey.self, value: g.size.height)
+                        }
+                    )
+                    .offset(y: crawlOffset)
+                    .opacity(crawlOpacity)
+            }
+            .allowsHitTesting(false)
+            .onPreferenceChange(CrawlHeightKey.self) { h in
+                guard h > 0, !crawlStarted else { return }
+                contentHeight = h
+                beginScroll()
+            }
     }
 
     // MARK: - Crawl content

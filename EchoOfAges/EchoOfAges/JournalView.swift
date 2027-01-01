@@ -1292,7 +1292,7 @@ private struct HowToPlayContent: View {
 
             // Step 1
             HStack(alignment: .top, spacing: 10) {
-                Text("I").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("I").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Start with Egypt", size: 15, color: .inkBlue)
                     HandBody(text: "Egypt's five teaching tablets use hieroglyphs arranged in a grid — no symbol repeats in any row or column. Solve all five and a symbol will be identified for Egypt's empty space on the partial stone.", size: 14)
@@ -1303,7 +1303,7 @@ private struct HowToPlayContent: View {
 
             // Step 2
             HStack(alignment: .top, spacing: 10) {
-                Text("II").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("II").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Norse & Sumerian Unlock Together", size: 15, color: .inkBlue)
                     HandBody(text: "Complete Egypt and two new civilizations open: Norse runes (a pathfinding puzzle) and Sumerian cuneiform (a substitution cipher). Solve both to identify their missing symbols.", size: 14)
@@ -1315,7 +1315,7 @@ private struct HowToPlayContent: View {
 
             // Step 3
             HStack(alignment: .top, spacing: 10) {
-                Text("III").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("III").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Maya & Celtic Follow", size: 15, color: .inkBlue)
                     HandBody(text: "Finish both Norse and Sumerian and Maya glyphs and Celtic ogham unlock. Complete either one to reveal the sixth and final civilization.", size: 14)
@@ -1326,7 +1326,7 @@ private struct HowToPlayContent: View {
 
             // Step 4
             HStack(alignment: .top, spacing: 10) {
-                Text("IV").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("IV").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Chinese Oracle Script", size: 15, color: .inkBlue)
                     HandBody(text: "Complete Maya or Celtic and the last civilization unlocks: ancient Chinese oracle bone script. Solve all five tablets to identify the sixth and final missing symbol.", size: 14)
@@ -1337,7 +1337,7 @@ private struct HowToPlayContent: View {
 
             // The Partial Stone
             HStack(alignment: .top, spacing: 10) {
-                Text("𓇳").font(.system(size: 15)).foregroundStyle(Color(red: 0.60, green: 0.42, blue: 0.10)).frame(width: 18)
+                Text("𓇳").font(.system(size: 15)).foregroundStyle(Color(red: 0.60, green: 0.42, blue: 0.10)).frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Complete the Partial Stone", size: 15, color: .inkBlue)
                     HandBody(text: "Once all six symbols are identified, return to the Tablet of Mandu. Seven marks are offered, and one does not belong. Place the other six in the right order, left to right.", size: 14)
@@ -1415,32 +1415,28 @@ private struct MethodCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // Emblem column
-            VStack(spacing: 4) {
-                Text(emblem)
-                    .font(.system(size: 26))
-                    .foregroundStyle(accentColor)
-                    .frame(width: 38, height: 38)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(accentColor.opacity(0.12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(accentColor.opacity(0.35), lineWidth: 1)
-                            )
-                    )
-                Text(mechanic)
-                    .font(handFont(8))
-                    .foregroundStyle(accentColor.opacity(0.70))
-                    .multilineTextAlignment(.center)
-                    .frame(width: 52)
-            }
+            // Emblem
+            Text(emblem)
+                .font(.system(size: 26))
+                .foregroundStyle(accentColor)
+                .frame(width: 38, height: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(accentColor.opacity(0.12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(accentColor.opacity(0.35), lineWidth: 1)
+                        )
+                )
 
             // Text column
             VStack(alignment: .leading, spacing: 3) {
                 Text(civilization)
                     .font(handFont(13, bold: true))
                     .foregroundStyle(Color.inkBlue)
+                Text(mechanic)
+                    .font(handFont(11))
+                    .foregroundStyle(accentColor.opacity(0.85))
                 Text(description)
                     .font(handFont(12))
                     .foregroundStyle(Color.inkSepia.opacity(0.85))
@@ -2280,7 +2276,8 @@ private struct EgyptPuzzleContent: View {
             Text(num)
                 .font(handFont(13, bold: true))
                 .foregroundStyle(Color.inkBlue.opacity(0.7))
-                .frame(width: 22, alignment: .leading)
+                .fixedSize()
+                .frame(width: 30, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule)
                     .font(handFont(13, bold: true))
@@ -2389,7 +2386,7 @@ private struct NorsePuzzleContent: View {
 private struct MesoamericanPuzzleContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            puzzlePageHeader(emblem: "𝋡", civ: "Maya", puzzle: "Pattern & Rhythm",
+            puzzlePageHeader(emblem: "☽", civ: "Maya", puzzle: "Pattern & Rhythm",
                              tagline: "Cycle · Calendar · The Interlocking Wheels")
             SectionRule()
             HandBody(text: "The Maya calendar tablets are pattern puzzles. Symbols repeat in precise, interlocking cycles — the 260-day Tzolk'in turning inside the 365-day Haab', producing a great cycle that repeats once every 52 years. Identify the rhythm and you can fill every gap.")

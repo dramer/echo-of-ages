@@ -136,7 +136,7 @@ extension Civilization {
         name: "Maya",
         region: "Mesoamerica — Yucatán & Guatemala",
         era: "2000 BCE – 1500 CE",
-        emblem: "𝋡",
+        emblem: "☽",   // iOS fonts have no Maya numerals, so those show as a boxed "?"
         scriptName: "Maya Glyphs",
         accentHex: "2E7D4F",
         symbols: [
