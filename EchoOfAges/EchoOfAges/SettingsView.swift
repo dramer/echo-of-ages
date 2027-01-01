@@ -10,6 +10,7 @@ import GameKit
 
 struct SettingsView: View {
     @Environment(SoundManager.self) var soundManager
+    @Environment(NotificationManager.self) var notificationManager
     @Environment(\.dismiss) private var dismiss
     @State private var showAchievements = false
 
@@ -133,6 +134,25 @@ struct SettingsView: View {
 
                     divider
 
+                    // MARK: Notifications
+                    sectionLabel("NOTIFICATIONS")
+                    row(icon: "bell.fill",
+                        label: "Puzzle Reminders",
+                        sublabel: notificationManager.isEnabled
+                            ? "Reminds you to return after 3 days away"
+                            : "No reminders will be sent",
+                        isOn: Binding(
+                            get: { notificationManager.isEnabled },
+                            set: { on in
+                                if on { notificationManager.requestPermissionAndEnable() }
+                                else  { notificationManager.disable() }
+                            }
+                        ),
+                        accent: Color(red: 0.80, green: 0.65, blue: 0.30),
+                        sfSymbol: true)
+
+                    divider
+
                     // MARK: Gameplay
                     sectionLabel("GAMEPLAY")
                     row(icon: "hand.tap.fill",
@@ -174,6 +194,19 @@ struct SettingsView: View {
         .sheet(isPresented: $showAchievements) {
             GameCenterAchievementsView()
                 .ignoresSafeArea()
+        }
+        .alert("Notifications Blocked", isPresented: Binding(
+            get: { notificationManager.showDeniedAlert },
+            set: { notificationManager.showDeniedAlert = $0 }
+        )) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("To receive puzzle reminders, allow notifications for Echo of Ages in iOS Settings.")
         }
     }
 

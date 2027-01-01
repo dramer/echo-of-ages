@@ -1866,6 +1866,14 @@ final class GameState: ObservableObject {
             return
         }
         mayanErrorCells = wrong
+        if wrong.isEmpty {
+            // Grid is correct and mystery mark check passed — complete the level
+            if mayanCurrentLevelIndex == 0 && needsKeyGate(for: .maya) {
+                passKeyGate(for: .maya)
+            }
+            completeMayanLevel()
+            return
+        }
         if !wrong.isEmpty {
             currentPuzzleHadDecipherError = true
             mayanDecipherAttempts += 1
