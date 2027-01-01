@@ -590,17 +590,17 @@ struct ChineseGameView: View {
                             Image(systemName: "rotate.right")
                                 .font(.system(size: 16, weight: .semibold))
                             Text("Rotate")
-                                .font(EgyptFont.title(14))
+                                .font(EgyptFont.titleBold(15))
                         }
-                        .foregroundStyle(warmGold)
+                        .foregroundStyle(Color.stoneDark)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 20)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(warmGold.opacity(0.12))
+                                .fill(warmGold.opacity(0.25))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 8)
-                                        .stroke(warmGold.opacity(0.45), lineWidth: 1)
+                                        .stroke(warmGold.opacity(0.80), lineWidth: 1)
                                 )
                         )
                     }
