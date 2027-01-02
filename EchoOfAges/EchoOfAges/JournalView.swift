@@ -2757,4 +2757,5 @@ private struct GameDesignNotesContent: View {
             gs.decodedMessages = [1: Level.level1.decodedMessage, 2: Level.level2.decodedMessage]
             return gs
         }())
+        .environment(SoundManager())
 }
