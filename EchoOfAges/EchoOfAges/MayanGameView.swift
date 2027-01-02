@@ -126,7 +126,7 @@ struct MayanGameView: View {
                 inscriptions: level.inscriptions,
                 acrosticChar: TreeOfLifeKeys.acrosticLetter(for: .maya, levelIndex: gameState.mayanCurrentLevelIndex),
                 accentColor: Color(red: 0.18, green: 0.72, blue: 0.42),
-                bulletChar: "🌿",
+                bulletChar: "☽",
                 backgroundColor: Color(red: 0.04, green: 0.09, blue: 0.06),
                 surfaceColor: Color(red: 0.08, green: 0.18, blue: 0.11),
                 textColor: Color.papyrus
@@ -220,8 +220,7 @@ struct MayanGameView: View {
 
             Spacer()
 
-            Text("🌿  Maya")
-                .font(EgyptFont.titleBold(16))
+            (Text("☽").font(.system(size: 20)) + Text("  Maya").font(EgyptFont.titleBold(16)))
                 .foregroundStyle(jadeColor)
                 .tracking(1)
                 .lineLimit(1)
@@ -641,7 +640,7 @@ struct MayanGameView: View {
         let bg     = Color(red: 0.06, green: 0.12, blue: 0.08)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("🌿  How to Play")
+                Text("☽  How to Play")
                     .font(EgyptFont.titleBold(20))
                     .foregroundStyle(accent)
                 Spacer()

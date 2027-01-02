@@ -2067,7 +2067,7 @@ private struct SettingsJournalContent: View {
             soundRow(icon: "𓂀",  label: "Egyptian",    isOn: $sm.egyptEnabled,    sfSymbol: false)
             soundRow(icon: "ᚱ",   label: "Norse",       isOn: $sm.norseEnabled,    sfSymbol: false)
             soundRow(icon: "𒀭",  label: "Sumerian",    isOn: $sm.sumerianEnabled, sfSymbol: false)
-            soundRow(icon: "🌿",  label: "Maya",        isOn: $sm.mayaEnabled,     sfSymbol: false)
+            soundRow(icon: "☽",   label: "Maya",        isOn: $sm.mayaEnabled,     sfSymbol: false)
             soundRow(icon: "ᚁ",   label: "Celtic",      isOn: $sm.celticEnabled,   sfSymbol: false)
             soundRow(icon: "☰",   label: "Chinese",     isOn: $sm.chineseEnabled,  sfSymbol: false)
             soundRow(icon: "book.fill",      label: "Field Diary",    isOn: $sm.journalEnabled)

@@ -277,8 +277,7 @@ struct MayanWheelView: View {
 
             Spacer()
 
-            Text("🌿  Maya")
-                .font(EgyptFont.titleBold(16))
+            (Text("☽").font(.system(size: 20)) + Text("  Maya").font(EgyptFont.titleBold(16)))
                 .foregroundStyle(jadeColor)
                 .tracking(1)
                 .lineLimit(1)
@@ -982,7 +981,7 @@ struct MayanWheelView: View {
     private var mayanWheelHelpDialog: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("🌿  How to Play")
+                Text("☽  How to Play")
                     .font(EgyptFont.titleBold(20))
                     .foregroundStyle(jadeColor)
                 Spacer()

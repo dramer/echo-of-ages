@@ -79,7 +79,7 @@ struct SettingsView: View {
                             sublabel: "The Cuneiform Tablets",
                             isOn: $sm.sumerianEnabled,
                             accent: Color(red: 0.85, green: 0.72, blue: 0.45))
-                        row(icon: "🌿", label: "Maya",
+                        row(icon: "☽", label: "Maya",
                             sublabel: "The Wheel of the Calendar",
                             isOn: $sm.mayaEnabled,
                             accent: Color(red: 0.35, green: 0.70, blue: 0.45))
