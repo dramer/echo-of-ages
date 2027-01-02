@@ -127,11 +127,12 @@ struct JournalView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
-                    // Paging keeps its old offset when the width changes, which leaves the page
-                    // off-centre after iPhone Duo opens. A new pager starts in the right place.
-                    .id(Int(geo.size.width))
                     .padding(.top, 64)
                     .padding(.bottom, 60)
+                } else if geo.safeAreaInsets.leading != geo.safeAreaInsets.trailing {
+                    unevenEdgePager(geo)
+                        .padding(.top, 64)
+                        .padding(.bottom, 60)
                 } else {
                     TabView(selection: $currentPageIndex) {
                         ForEach(0..<pages.count, id: \.self) { index in
@@ -141,9 +142,6 @@ struct JournalView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
-                    // Paging keeps its old offset when the width changes, which leaves the page
-                    // off-centre after iPhone Duo opens. A new pager starts in the right place.
-                    .id(Int(geo.size.width))
                     .padding(.top, 64)
                     .padding(.bottom, 60)
                 }
@@ -201,6 +199,32 @@ struct JournalView: View {
                 gameState.journalTargetPage = nil
             }
         }
+    }
+
+    /// Single pages for iPhone Duo, whose clock takes space on one side only. A paged TabView
+    /// opens half that space off-centre, so here each page is a full screen wide and
+    /// keeps clear of the clock itself.
+    private func unevenEdgePager(_ geo: GeometryProxy) -> some View {
+        let insets = geo.safeAreaInsets
+        return ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(0..<pages.count, id: \.self) { index in
+                    BookPage(pageType: pages[index], pageNumber: index + 1, totalPages: pages.count, pages: pages)
+                        .environmentObject(gameState)
+                        .frame(width: geo.size.width, height: max(0, geo.size.height - 124))
+                        .padding(.leading, insets.leading)
+                        .padding(.trailing, insets.trailing)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: Binding<Int?>(
+            get: { currentPageIndex },
+            set: { if let page = $0 { currentPageIndex = page } }
+        ))
+        .scrollIndicators(.hidden)
+        .ignoresSafeArea(edges: .horizontal)
     }
 
     private var diaryTopBar: some View {
