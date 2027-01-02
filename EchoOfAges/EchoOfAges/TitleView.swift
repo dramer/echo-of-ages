@@ -46,7 +46,7 @@ struct TitleView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, -24)
+                    .padding(.horizontal, -8)  // Leaves a 16 pt margin at the screen edge
                     .shadow(color: Color.stoneDark.opacity(glowPulse ? 0.25 : 0.10),
                             radius: 12, x: 0, y: 4)
 
