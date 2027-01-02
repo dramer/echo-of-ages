@@ -71,7 +71,7 @@ struct SettingsView: View {
                             sublabel: "Tomb of Kha · Sanctuary of Thoth",
                             isOn: $sm.egyptEnabled,
                             accent: Color(red: 0.82, green: 0.68, blue: 0.35))
-                        row(icon: "ᚱ", label: "Norse",
+                        row(icon: "ᚢ", label: "Norse",
                             sublabel: "The Elder Futhark Pathways",
                             isOn: $sm.norseEnabled,
                             accent: Color(red: 0.55, green: 0.75, blue: 0.90))

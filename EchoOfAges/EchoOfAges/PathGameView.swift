@@ -107,7 +107,7 @@ struct PathGameView: View {
                 inscriptions: level.inscriptions,
                 acrosticChar: TreeOfLifeKeys.acrosticLetter(for: .norse, levelIndex: gameState.norseCurrentLevelIndex),
                 accentColor: Color(red: 0.45, green: 0.75, blue: 1.0),
-                bulletChar: "ᚱ",
+                bulletChar: "ᚢ",
                 backgroundColor: Color(red: 0.05, green: 0.10, blue: 0.18),
                 surfaceColor: Color(red: 0.12, green: 0.22, blue: 0.36),
                 textColor: Color(red: 0.85, green: 0.92, blue: 1.0)
@@ -211,7 +211,7 @@ struct PathGameView: View {
 
             Spacer()
 
-            Text("ᚱ  Norse")
+            Text("ᚢ  Norse")
                 .font(EgyptFont.titleBold(16))
                 .foregroundStyle(norsBlue)
                 .tracking(1)
@@ -702,7 +702,7 @@ struct PathGameView: View {
         let bg     = Color(red: 0.08, green: 0.12, blue: 0.20)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("ᚠ  How to Play")
+                Text("ᚢ  How to Play")
                     .font(EgyptFont.titleBold(20))
                     .foregroundStyle(accent)
                 Spacer()

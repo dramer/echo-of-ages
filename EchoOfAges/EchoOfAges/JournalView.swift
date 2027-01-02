@@ -2065,7 +2065,7 @@ private struct SettingsJournalContent: View {
         // Per-civilization + diary (dimmed when master is off)
         VStack(spacing: 6) {
             soundRow(icon: "𓂀",  label: "Egyptian",    isOn: $sm.egyptEnabled,    sfSymbol: false)
-            soundRow(icon: "ᚱ",   label: "Norse",       isOn: $sm.norseEnabled,    sfSymbol: false)
+            soundRow(icon: "ᚢ",   label: "Norse",       isOn: $sm.norseEnabled,    sfSymbol: false)
             soundRow(icon: "𒀭",  label: "Sumerian",    isOn: $sm.sumerianEnabled, sfSymbol: false)
             soundRow(icon: "☽",   label: "Maya",        isOn: $sm.mayaEnabled,     sfSymbol: false)
             soundRow(icon: "ᚁ",   label: "Celtic",      isOn: $sm.celticEnabled,   sfSymbol: false)
