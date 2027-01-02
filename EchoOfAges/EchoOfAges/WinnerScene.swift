@@ -27,6 +27,14 @@ struct WinnerScene: View {
         completedLevelIndex == 0 ? 30 : [22, 16, 10, 4, 0][completedLevelIndex - 1]
     }
 
+    /// A full-height image pushes the message off the card on a landscape iPad, and more so
+    /// on an iPad mini, iPhone Duo or small iPhone.
+    private var maxImageHeight: CGFloat {
+        let screen = UIScreen.main.bounds
+        if screen.height < 760 { return 180 }
+        return isPadDevice && screen.width > screen.height ? 240 : 440
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -50,7 +58,7 @@ struct WinnerScene: View {
         Image(imageName)
             .resizable()
             .scaledToFit()
-            .frame(maxWidth: 320, maxHeight: 440)
+            .frame(maxWidth: 320, maxHeight: maxImageHeight)
             .blur(radius: blurRevealed ? targetBlur : startBlur)
             .animation(.easeOut(duration: 1.4), value: blurRevealed)
             .clipShape(RoundedRectangle(cornerRadius: 14))

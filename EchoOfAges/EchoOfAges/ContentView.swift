@@ -10,16 +10,25 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var gameState = GameState()
-    @State private var soundManager   = SoundManager()
+    @StateObject private var gameState           = GameState()
+    @State private var soundManager              = SoundManager()
+    @State private var notificationManager       = NotificationManager()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         mainContent
             .environmentObject(gameState)
             .environment(soundManager)
+            .environment(notificationManager)
             .preferredColorScheme(.dark)
             .onChange(of: gameState.currentScreen) { _, screen in
                 soundManager.updateForScreen(screen)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    notificationManager.checkAuthorizationStatus()
+                    notificationManager.reschedule()
+                }
             }
             .onAppear {
                 gameState.soundManager = soundManager
@@ -253,29 +262,18 @@ struct LevelCompleteView: View {
 
                     Spacer(minLength: 36)
 
-                    VStack(spacing: 14) {
-                        Button(action: {
-                            HapticFeedback.tap()
-                            gameState.openJournal()
-                        }) {
-                            StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                        }
-
-                        Button(action: {
-                            HapticFeedback.tap()
-                            gameState.advanceToNextLevel()
-                        }) {
-                            StoneButton(title: "Enter Next Chamber", icon: "arrow.right", style: .gold)
-                        }
+                    if !isPadDevice {
+                        VStack(spacing: 14) { nextButtons }
+                            .padding(.horizontal, 32)
+                            .opacity(appeared ? 1 : 0)
+                            .animation(.easeOut(duration: 0.5).delay(0.4), value: appeared)
                     }
-                    .padding(.horizontal, 32)
-                    .opacity(appeared ? 1 : 0)
-                    .animation(.easeOut(duration: 0.5).delay(0.4), value: appeared)
 
                     Spacer(minLength: 50)
                 }
                 .multilineTextAlignment(.center)
             }
+            .pinnedButtonsOnPad(maxWidth: 640) { nextButtons }
         }
         .onAppear {
             withAnimation { appeared = true }
@@ -286,6 +284,23 @@ struct LevelCompleteView: View {
                     messageRevealed = true
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var nextButtons: some View {
+        Button(action: {
+            HapticFeedback.tap()
+            gameState.openJournal()
+        }) {
+            StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+        }
+
+        Button(action: {
+            HapticFeedback.tap()
+            gameState.advanceToNextLevel()
+        }) {
+            StoneButton(title: "Enter Next Chamber", icon: "arrow.right", style: .gold)
         }
     }
 
@@ -454,41 +469,18 @@ struct GameCompleteView: View {
 
                     Spacer(minLength: 40)
 
-                    VStack(spacing: 14) {
-                        // Primary: continue straight into the next unlocked civ
-                        if !newlyUnlocked.isEmpty {
-                            Button(action: {
-                                HapticFeedback.heavy()
-                                withAnimation(.easeInOut(duration: 0.4)) {
-                                    gameState.startNewGame()
-                                }
-                            }) {
-                                StoneButton(title: "Continue the Expedition", icon: "arrow.right", style: .gold)
-                            }
-                        }
-                        Button(action: {
-                            HapticFeedback.tap()
-                            gameState.openJournal()
-                        }) {
-                            StoneButton(title: "Read Field Diary", icon: "book.fill", style: .muted)
-                        }
-                        Button(action: {
-                            HapticFeedback.tap()
-                            withAnimation(.easeInOut(duration: 0.4)) {
-                                gameState.goToTitle()
-                            }
-                        }) {
-                            StoneButton(title: "Return to Title", icon: "house.fill", style: .muted)
-                        }
+                    if !isPadDevice {
+                        VStack(spacing: 14) { finalButtons }
+                            .padding(.horizontal, 32)
+                            .opacity(appeared ? 1 : 0)
+                            .animation(.easeOut(duration: 0.5).delay(0.4), value: appeared)
                     }
-                    .padding(.horizontal, 32)
-                    .opacity(appeared ? 1 : 0)
-                    .animation(.easeOut(duration: 0.5).delay(0.45), value: appeared)
 
                     Spacer(minLength: 50)
                 }
                 .multilineTextAlignment(.center)
             }
+            .pinnedButtonsOnPad(maxWidth: 900) { finalButtons }
         }
         .onAppear {
             withAnimation { appeared = true }
@@ -499,6 +491,35 @@ struct GameCompleteView: View {
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 withAnimation(.easeOut(duration: 1.0)) { unlockedRevealed = true }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var finalButtons: some View {
+        // Primary: continue straight into the next unlocked civ
+        if !newlyUnlocked.isEmpty {
+            Button(action: {
+                HapticFeedback.heavy()
+                withAnimation(.easeInOut(duration: 0.4)) {
+                    gameState.startNewGame()
+                }
+            }) {
+                StoneButton(title: "Continue the Expedition", icon: "arrow.right", style: .gold)
+            }
+        }
+        Button(action: {
+            HapticFeedback.tap()
+            gameState.openJournal()
+        }) {
+            StoneButton(title: "Read Field Diary", icon: "book.fill", style: .muted)
+        }
+        Button(action: {
+            HapticFeedback.tap()
+            withAnimation(.easeInOut(duration: 0.4)) {
+                gameState.goToTitle()
+            }
+        }) {
+            StoneButton(title: "Return to Title", icon: "house.fill", style: .muted)
         }
     }
 

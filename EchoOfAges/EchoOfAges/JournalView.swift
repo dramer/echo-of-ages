@@ -5,6 +5,7 @@
 // Swipe left/right to turn pages. All text uses a handwritten font.
 
 import SwiftUI
+import UIKit
 
 // MARK: - Diary page type
 
@@ -25,7 +26,7 @@ private enum DiaryPage: Equatable {
     case mesoamericanPuzzle  // Maya            — Pattern / Rhythm
     case codexGlyph(Glyph)
     case greekAlphabet
-    case chronicle(Int)                 // level id
+    case chronicle(DiaryChapterID)      // one per solved puzzle, in every civilization
     case keyDiscovery(CivilizationID)   // field note about the mystery mark found at Level 5
     case fieldNotes                     // current puzzle's clues
     case rosettaStone
@@ -63,6 +64,7 @@ private func handFont(_ size: CGFloat, bold: Bool = false) -> Font {
 
 struct JournalView: View {
     @EnvironmentObject var gameState: GameState
+    @Environment(SoundManager.self) private var soundManager
     @State private var currentPageIndex: Int = 0
     /// Active spread index for iPad landscape two-page view (1 spread = 2 pages).
     @State private var spreadIndex: Int = 0
@@ -83,8 +85,8 @@ struct JournalView: View {
         // Codex: one page per known glyph
         for glyph in gameState.codexGlyphs { list.append(.codexGlyph(glyph)) }
         list.append(.greekAlphabet)
-        // Chronicle: one page per decoded level
-        for levelId in gameState.decodedMessages.keys.sorted() { list.append(.chronicle(levelId)) }
+        // Chronicle: one page per solved puzzle, across all six civilizations
+        for chapter in gameState.unlockedChapters { list.append(.chronicle(chapter)) }
         // Key discovery field notes — one per civilization whose Level 5 key has been found
         for civ in CivilizationID.allCases where gameState.discoveredKeys[civ] != nil {
             list.append(.keyDiscovery(civ))
@@ -129,6 +131,10 @@ struct JournalView: View {
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .padding(.top, 64)
                     .padding(.bottom, 60)
+                } else if geo.safeAreaInsets.leading != geo.safeAreaInsets.trailing {
+                    unevenEdgePager(geo)
+                        .padding(.top, 64)
+                        .padding(.bottom, 60)
                 } else {
                     TabView(selection: $currentPageIndex) {
                         ForEach(0..<pages.count, id: \.self) { index in
@@ -167,9 +173,9 @@ struct JournalView: View {
                 // Explicit target page (e.g. Play button → Six Civilizations) — highest priority
                 currentPageIndex = min(target, pages.count - 1)
                 gameState.journalTargetPage = nil
-            } else if let spotId = gameState.spotlightJournalId {
-                gameState.spotlightJournalId = nil
-                if let idx = pages.firstIndex(of: .chronicle(spotId)) {
+            } else if let chapter = gameState.spotlightChapter {
+                gameState.spotlightChapter = nil
+                if let idx = pages.firstIndex(of: .chronicle(chapter)) {
                     currentPageIndex = idx
                 }
             } else {
@@ -186,7 +192,8 @@ struct JournalView: View {
         }
         .onChange(of: spreadIndex) { _, s in
             let p = s * 2
-            if currentPageIndex != p { currentPageIndex = p }
+            // Either page of the spread will do. Forcing the left one skipped a page going back.
+            if currentPageIndex / 2 != s { currentPageIndex = p }
         }
         .onChange(of: gameState.journalTargetPage) { _, target in
             // Handles target page changes while the journal is already open
@@ -195,6 +202,24 @@ struct JournalView: View {
                 gameState.journalTargetPage = nil
             }
         }
+    }
+
+    /// Single pages for iPhone Duo, whose clock takes space on one side only. A paged TabView
+    /// opens half that space off-centre, so here each page is a full screen wide and
+    /// keeps clear of the clock itself.
+    private func unevenEdgePager(_ geo: GeometryProxy) -> some View {
+        let insets = geo.safeAreaInsets
+        return DiaryPager(count: pages.count, selection: $currentPageIndex) { index in
+            BookPage(pageType: pages[index], pageNumber: index + 1, totalPages: pages.count, pages: pages)
+                .padding(.leading, insets.leading)
+                .padding(.trailing, insets.trailing)
+                // UIKit sits in between, so hand over what the pages need
+                .environmentObject(gameState)
+                .environment(soundManager)
+        }
+        // Folding or turning the device starts a new pager on the same page
+        .id("\(geo.size.width) \(insets.leading)")
+        .ignoresSafeArea(edges: .horizontal)
     }
 
     private var diaryTopBar: some View {
@@ -314,6 +339,86 @@ struct JournalView: View {
     }
 }
 
+// MARK: - Diary Pager (iPhone Duo)
+
+/// UIKit's page controller: one page per swipe, and it always settles on a page.
+private struct DiaryPager<Page: View>: UIViewControllerRepresentable {
+    let count: Int
+    @Binding var selection: Int
+    let page: (Int) -> Page
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        pager.view.backgroundColor = .clear
+        pager.dataSource = context.coordinator
+        pager.delegate = context.coordinator
+        pager.setViewControllers([context.coordinator.host(selection)], direction: .forward, animated: false)
+        return pager
+    }
+
+    func updateUIViewController(_ pager: UIPageViewController, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.showSelection(in: pager)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        var parent: DiaryPager
+        private var isTurning = false
+
+        init(_ parent: DiaryPager) { self.parent = parent }
+
+        /// The page's number is kept in its view's tag.
+        func host(_ index: Int) -> UIViewController {
+            let host = UIHostingController(rootView: parent.page(index))
+            host.safeAreaRegions = []   // The page pads itself
+            host.view.backgroundColor = .clear
+            host.view.tag = index
+            return host
+        }
+
+        /// Follows the arrows and quick-jump buttons.
+        func showSelection(in pager: UIPageViewController) {
+            guard !isTurning, let shown = pager.viewControllers?.first else { return }
+            let target = parent.selection
+            let current = shown.view.tag
+            guard target != current, (0..<parent.count).contains(target) else {
+                (shown as? UIHostingController<Page>)?.rootView = parent.page(current)
+                return
+            }
+            // Only the next page slides in. After an animated jump the controller would
+            // still hold the old neighbours.
+            let isNeighbour = abs(target - current) == 1
+            isTurning = isNeighbour
+            pager.setViewControllers([host(target)], direction: target > current ? .forward : .reverse,
+                                     animated: isNeighbour) { [weak self, weak pager] _ in
+                guard isNeighbour, let self, let pager else { return }
+                self.isTurning = false
+                self.showSelection(in: pager)   // Catches up with taps made during the turn
+            }
+        }
+
+        func pageViewController(_ pager: UIPageViewController,
+                                viewControllerBefore shown: UIViewController) -> UIViewController? {
+            shown.view.tag > 0 ? host(shown.view.tag - 1) : nil
+        }
+
+        func pageViewController(_ pager: UIPageViewController,
+                                viewControllerAfter shown: UIViewController) -> UIViewController? {
+            shown.view.tag + 1 < parent.count ? host(shown.view.tag + 1) : nil
+        }
+
+        func pageViewController(_ pager: UIPageViewController, didFinishAnimating finished: Bool,
+                                previousViewControllers: [UIViewController],
+                                transitionCompleted completed: Bool) {
+            guard completed, let shown = pager.viewControllers?.first else { return }
+            parent.selection = shown.view.tag
+        }
+    }
+}
+
 // MARK: - Book Page Wrapper
 
 // MARK: - Two-page spread (iPad landscape)
@@ -359,7 +464,25 @@ private struct BookPage: View {
     var pages: [DiaryPage] = []
     @EnvironmentObject var gameState: GameState
 
+    @State private var hasMoreBelow = false
+
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var bottomMargin: CGFloat { isPad ? 52 : 36 }
+
+    /// Fades the foot of the page and shows an arrow while there is more to scroll to.
+    private var moreBelowCue: some View {
+        LinearGradient(colors: [Color.paperCream.opacity(0), Color.paperCream],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: 64)
+            .overlay(alignment: .bottom) {
+                Image(systemName: "chevron.compact.down")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Color.inkSepia.opacity(0.75))
+                    .padding(.bottom, 8)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -383,15 +506,28 @@ private struct BookPage: View {
             .cornerRadius(4)
 
             // Page content
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    pageContent
-                        .padding(.leading, isPad ? 48 : 32)
-                        .padding(.trailing, isPad ? 32 : 20)
-                        .padding(.top, isPad ? 32 : 22)
-                        .padding(.bottom, isPad ? 52 : 36)
+            GeometryReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        pageContent
+                            .padding(.leading, isPad ? 48 : 32)
+                            .padding(.trailing, isPad ? 32 : 20)
+                            .padding(.top, isPad ? 32 : 22)
+                            .padding(.bottom, bottomMargin)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GeometryReader { content in
+                        // More than the blank margin is still below the edge of the page
+                        let more = content.frame(in: .named("diaryPage")).maxY - page.size.height > bottomMargin
+                        Color.clear
+                            .onAppear { hasMoreBelow = more }
+                            .onChange(of: more) { _, now in hasMoreBelow = now }
+                    })
                 }
+                .coordinateSpace(name: "diaryPage")
             }
+
+            if hasMoreBelow { moreBelowCue }
 
             // Page number bottom-right
             Text("\(pageNumber)")
@@ -440,7 +576,7 @@ private struct BookPage: View {
         case .mesoamericanPuzzle:  MesoamericanPuzzleContent()
         case .codexGlyph(let g):   CodexGlyphContent(glyph: g)
         case .greekAlphabet:       GreekAlphabetContent()
-        case .chronicle(let id):       ChronicleContent(levelId: id)
+        case .chronicle(let id):       ChronicleContent(chapterId: id)
         case .keyDiscovery(let civ):   KeyDiscoveryContent(civId: civ)
         case .fieldNotes:              FieldNotesContent()
         case .rosettaStone:        RosettaStoneContent()
@@ -760,14 +896,14 @@ private struct TabletGridContent: View {
         return VStack(alignment: .leading, spacing: 14) {
             HandTitle(text: "The Partial Tablet")
             HandNote(
-                text: "Dr. Mandu's partially carved stone has six deliberate gaps — one for each civilization on the island. Each gap holds a symbol that does not belong to that civilization's own script.",
+                text: "Dr. Mandu's partially carved stone has six deliberate gaps — one for each civilization on the island. Each gap is waiting for one mark.",
                 color: Color.inkSepia.opacity(0.70)
             )
             SectionRule()
 
             HandTitle(text: "The Six Missing Symbols", size: 16, color: .inkBlue)
             HandNote(
-                text: "Solve a civilization's five puzzles and the final tablet reveals a foreign mark — a symbol left by a different people. That is the missing symbol for this row.",
+                text: "Solve a civilization's five puzzles and the final tablet reveals one mark carved apart from the rest. That is the missing symbol for this row.",
                 color: Color.inkSepia.opacity(0.65)
             )
             Spacer(minLength: 6)
@@ -866,6 +1002,18 @@ private struct TabletGridContent: View {
             // Progress note
             if foundCount == 6 {
                 HandNote(text: "All six symbols identified. The partial tablet can now be completed.", color: Color.inkBlue.opacity(0.9))
+
+                SectionRule()
+                HandTitle(text: "Around the Rim", size: 16, color: .inkBlue)
+                HandNote(
+                    text: "With all six marks in hand, I could finally read the worn line around the edge of the stone. It runs left to right, and it names six parts of a tree:",
+                    color: Color.inkSepia.opacity(0.65)
+                )
+                HandBody(text: TreeOfLifeKeys.rimInscription)
+                HandNote(
+                    text: "Each people left one part. Its name is spelled by the letters marked on their five tablets, in order. I noted each one in its chapter.",
+                    color: Color.inkRed.opacity(0.75)
+                )
             } else {
                 HandNote(
                     text: "\(foundCount) of 6 symbols identified. Complete a civilization's five puzzles to reveal its missing mark.",
@@ -912,12 +1060,34 @@ private struct CivilizationsContent: View {
         }
     }
 
+    private func playButton(for civ: Civilization) -> some View {
+        Button {
+            HapticFeedback.tap()
+            gameState.navigateToCivilization(civ.id)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 11))
+                Text("Play")
+                    .font(handFont(13, bold: true))
+            }
+            .foregroundStyle(Color.paperCream)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.inkSepia.opacity(0.85))
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color(red: 0.65, green: 0.50, blue: 0.20).opacity(0.6), lineWidth: 1))
+            )
+        }
+        .accessibilityLabel("Play \(civ.name)")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HandTitle(text: "The Six Civilizations")
             HandBody(text: "Each civilization has five partial tablets written in its own script. Decipher all five to unlock that civilization's row on the Tablet of Mandu.")
-            SectionRule()
-            HandNote(text: "New civilizations unlock as you progress. Complete Egypt first, then Norse and Sumerian open together. Master those and Maya & Celtic appear. Finally: Chinese.", color: Color.inkSepia.opacity(0.65))
             SectionRule()
 
             ForEach(Civilization.all) { civ in
@@ -934,39 +1104,16 @@ private struct CivilizationsContent: View {
                         if isDone {
                             Text("✓ complete").font(handFont(12)).foregroundStyle(civ.accentColor)
                         } else if isOpen {
-                            Text("in progress").font(handFont(12)).foregroundStyle(Color.inkRed.opacity(0.7))
+                            playButton(for: civ)
                         } else {
                             Text("🔒 locked").font(handFont(12)).foregroundStyle(Color.inkSepia.opacity(0.30))
                         }
                     }
                     HandNote(text: civ.scriptName + "  ·  " + civ.era, size: 12,
                              color: Color.inkSepia.opacity(isDone ? 0.65 : isOpen ? 0.50 : 0.25))
-                    HandNote(text: tierLabel(for: civ.id), size: 11,
-                             color: isDone ? civ.accentColor.opacity(0.55) : isOpen ? Color.inkSepia.opacity(0.45) : Color.inkSepia.opacity(0.22))
-
-                    // Play button — shown for open, incomplete civilizations
-                    if isOpen && !isDone {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.navigateToCivilization(civ.id)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 11))
-                                Text("Play \(civ.name)")
-                                    .font(handFont(13, bold: true))
-                            }
-                            .foregroundStyle(Color.paperCream)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color.inkSepia.opacity(0.85))
-                                    .overlay(RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color(red: 0.65, green: 0.50, blue: 0.20).opacity(0.6), lineWidth: 1))
-                            )
-                        }
-                        .padding(.top, 4)
+                    // How to unlock it matters only until it is unlocked
+                    if !isDone && !isOpen {
+                        HandNote(text: tierLabel(for: civ.id), size: 11, color: Color.inkSepia.opacity(0.45))
                     }
                 }
                 .padding(.vertical, 4)
@@ -1005,8 +1152,6 @@ private struct CivilizationsContent: View {
                 .padding(.top, 6)
             }
 
-            // Extra space so the China play button doesn't snap off-screen when releasing scroll
-            Spacer(minLength: 80)
         }
     }
 }
@@ -1080,24 +1225,21 @@ private struct GreekAlphabetContent: View {
 }
 
 private struct ChronicleContent: View {
-    let levelId: Int
-    @EnvironmentObject var gameState: GameState
+    let chapterId: DiaryChapterID
 
     var body: some View {
-        let level = Level.allLevels.first(where: { $0.id == levelId })
-        let message = gameState.decodedMessages[levelId]
-
         VStack(alignment: .leading, spacing: 14) {
-            if let level = level {
-                HandTitle(text: "Decoded — \(level.title)")
-                HandNote(text: "Partial Tablet \(level.romanNumeral)  ·  Egyptian Hieroglyphics", color: Color.inkSepia.opacity(0.6))
+            if let chapter = DiaryChapter(chapterId) {
+                HandTitle(text: "Decoded — \(chapter.title)")
+                HandNote(text: "Partial Tablet \(chapter.romanNumeral)  ·  \(chapter.scriptName)", color: Color.inkSepia.opacity(0.6))
                 SectionRule()
-                if let msg = message {
-                    HandBody(text: msg)
+                HandBody(text: chapter.message)
+                HandNote(text: "Letter marked on this tablet:  \(String(chapter.markedLetter))", color: Color.inkRed.opacity(0.75))
+                if let notes = chapter.notes {
+                    SectionRule()
+                    HandTitle(text: chapter.notesTitle, size: 16)
+                    HandBody(text: notes, size: 15)
                 }
-                SectionRule()
-                HandTitle(text: "Scholar's Notes", size: 16)
-                HandBody(text: level.journalEntry.body, size: 15)
             }
         }
     }
@@ -1179,8 +1321,8 @@ private struct KeyDiscoveryContent: View {
             // Closing note — plural for Egypt, singular for everyone else
             HandNote(
                 text: isEgypt
-                    ? "Both marks were found among the ruins. Neither belongs to Egypt's known script."
-                    : "This mark was found among the ruins. It does not belong to this civilization's known script.",
+                    ? "Both marks were carved apart from the inscription, in a different hand."
+                    : "This mark was carved apart from the inscription, in a different hand.",
                 color: Color.inkBlue.opacity(0.65)
             )
         }
@@ -1191,16 +1333,16 @@ private struct FieldNotesContent: View {
     @EnvironmentObject var gameState: GameState
 
     var body: some View {
-        let level = gameState.currentLevel
+        let level = gameState.currentFieldNotes
 
         VStack(alignment: .leading, spacing: 14) {
             HandTitle(text: "Field Notes")
-            HandNote(text: "\(level.title)  ·  Chamber \(level.romanNumeral)", color: Color.inkSepia.opacity(0.6))
+            HandNote(text: "\(level.title)  ·  Tablet \(level.romanNumeral)", color: Color.inkSepia.opacity(0.6))
             SectionRule()
             HandBody(text: level.lore, size: 15)
             SectionRule()
 
-            let acrostic = TreeOfLifeKeys.acrosticLetter(for: .egyptian, levelIndex: gameState.currentLevelIndex)
+            let acrostic = level.acrosticLetter
             ForEach(Array(level.inscriptions.enumerated()), id: \.offset) { i, note in
                 HStack(alignment: .top, spacing: 10) {
                     Text("—")
@@ -1283,7 +1425,7 @@ private struct HowToPlayContent: View {
 
             // Step 1
             HStack(alignment: .top, spacing: 10) {
-                Text("I").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("I").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Start with Egypt", size: 15, color: .inkBlue)
                     HandBody(text: "Egypt's five teaching tablets use hieroglyphs arranged in a grid — no symbol repeats in any row or column. Solve all five and a symbol will be identified for Egypt's empty space on the partial stone.", size: 14)
@@ -1294,7 +1436,7 @@ private struct HowToPlayContent: View {
 
             // Step 2
             HStack(alignment: .top, spacing: 10) {
-                Text("II").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("II").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Norse & Sumerian Unlock Together", size: 15, color: .inkBlue)
                     HandBody(text: "Complete Egypt and two new civilizations open: Norse runes (a pathfinding puzzle) and Sumerian cuneiform (a substitution cipher). Solve both to identify their missing symbols.", size: 14)
@@ -1306,7 +1448,7 @@ private struct HowToPlayContent: View {
 
             // Step 3
             HStack(alignment: .top, spacing: 10) {
-                Text("III").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("III").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Maya & Celtic Follow", size: 15, color: .inkBlue)
                     HandBody(text: "Finish both Norse and Sumerian and Maya glyphs and Celtic ogham unlock. Complete either one to reveal the sixth and final civilization.", size: 14)
@@ -1317,7 +1459,7 @@ private struct HowToPlayContent: View {
 
             // Step 4
             HStack(alignment: .top, spacing: 10) {
-                Text("IV").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).frame(width: 18)
+                Text("IV").font(handFont(15, bold: true)).foregroundStyle(Color.inkRed).fixedSize().frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Chinese Oracle Script", size: 15, color: .inkBlue)
                     HandBody(text: "Complete Maya or Celtic and the last civilization unlocks: ancient Chinese oracle bone script. Solve all five tablets to identify the sixth and final missing symbol.", size: 14)
@@ -1328,12 +1470,12 @@ private struct HowToPlayContent: View {
 
             // The Partial Stone
             HStack(alignment: .top, spacing: 10) {
-                Text("𓇳").font(.system(size: 15)).foregroundStyle(Color(red: 0.60, green: 0.42, blue: 0.10)).frame(width: 18)
+                Text("𓇳").font(.system(size: 15)).foregroundStyle(Color(red: 0.60, green: 0.42, blue: 0.10)).frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     HandTitle(text: "Complete the Partial Stone", size: 15, color: .inkBlue)
-                    HandBody(text: "Once all six symbols are identified, return to the Tablet of Mandu. Place each civilization's symbol in its empty space. All six must be correct for the stone to hold them.", size: 14)
+                    HandBody(text: "Once all six symbols are identified, return to the Tablet of Mandu. Seven marks are offered, and one does not belong. Place the other six in the right order, left to right.", size: 14)
                     Spacer(minLength: 4)
-                    HandNote(text: "The symbols fall away when you close the stone — until all six civilizations are fully solved. Then they are held in place forever.", size: 13, color: Color.inkRed.opacity(0.75))
+                    HandNote(text: "You have six attempts before the stone clears. The order is written around its rim, and copied in this diary once you hold all six marks.", size: 13, color: Color.inkRed.opacity(0.75))
                 }
             }
         }
@@ -1346,7 +1488,7 @@ private struct FieldMethodsContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HandTitle(text: "Field Methods")
-            HandBody(text: "Each civilization sealed its knowledge in a different form. Six sites. Six puzzles. The rules are not written on the walls — they must be discovered.", size: 14)
+            HandBody(text: "Each civilization sealed its knowledge in a different form. Six tablets. Six puzzles. The rules are not written on the walls — they must be discovered.", size: 14)
             Spacer(minLength: 12)
 
             VStack(spacing: 10) {
@@ -1361,7 +1503,7 @@ private struct FieldMethodsContent: View {
                     emblem: "ᚠ",
                     civilization: "Norse — The Runestone Path",
                     mechanic: "Pathfinding maze",
-                    description: "A grid of cells. Find the single unbroken path from start to finish that visits every cell exactly once. Tap cells to draw the route. Long-press to erase a step.",
+                    description: "A grid of cells. Find the single unbroken path from start to finish that visits every cell exactly once. Tap cells to draw the route. Use Reset to start the route again.",
                     accentColor: Color(red: 0.40, green: 0.55, blue: 0.80)
                 )
                 MethodCard(
@@ -1374,8 +1516,8 @@ private struct FieldMethodsContent: View {
                 MethodCard(
                     emblem: "☽",
                     civilization: "Maya — The Calendar Wheels",
-                    mechanic: "Rotating wheel alignment",
-                    description: "Three interlocking calendar rings. Each ring holds a sequence of symbols. Rotate the rings until the symbols align correctly in the reading window — the Long Count does not forgive partial answers.",
+                    mechanic: "Repeating cycles",
+                    description: "Calendar rings, each with its own short sequence of symbols that repeats all the way around. Find the rhythm of each ring from the marks already carved, then fill in the blanks.",
                     accentColor: Color(red: 0.40, green: 0.65, blue: 0.42)
                 )
                 MethodCard(
@@ -1406,32 +1548,28 @@ private struct MethodCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // Emblem column
-            VStack(spacing: 4) {
-                Text(emblem)
-                    .font(.system(size: 26))
-                    .foregroundStyle(accentColor)
-                    .frame(width: 38, height: 38)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(accentColor.opacity(0.12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(accentColor.opacity(0.35), lineWidth: 1)
-                            )
-                    )
-                Text(mechanic)
-                    .font(handFont(8))
-                    .foregroundStyle(accentColor.opacity(0.70))
-                    .multilineTextAlignment(.center)
-                    .frame(width: 52)
-            }
+            // Emblem
+            Text(emblem)
+                .font(.system(size: 26))
+                .foregroundStyle(accentColor)
+                .frame(width: 38, height: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(accentColor.opacity(0.12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(accentColor.opacity(0.35), lineWidth: 1)
+                        )
+                )
 
             // Text column
             VStack(alignment: .leading, spacing: 3) {
                 Text(civilization)
                     .font(handFont(13, bold: true))
                     .foregroundStyle(Color.inkBlue)
+                Text(mechanic)
+                    .font(handFont(11))
+                    .foregroundStyle(accentColor.opacity(0.85))
                 Text(description)
                     .font(handFont(12))
                     .foregroundStyle(Color.inkSepia.opacity(0.85))
@@ -1647,11 +1785,14 @@ private struct AppCard: View {
                     .shadow(color: .black.opacity(0.15), radius: 2, x: 1, y: 1)
 
                 if let badge {
-                    Text(badge)
+                    // One word per line, shrunk to fit rather than broken mid-word
+                    Text(badge.replacingOccurrences(of: " ", with: "\n"))
                         .font(handFont(8))
                         .foregroundStyle(Color.inkRed.opacity(0.75))
                         .multilineTextAlignment(.center)
-                        .frame(width: 44)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .frame(width: 50)
                 }
             }
 
@@ -1788,7 +1929,7 @@ private struct SettingsJournalContent: View {
                 Spacer()
                 Toggle("", isOn: $gameState.showIntroOnLaunch)
                     .labelsHidden()
-                    .toggleStyle(GreenRedToggleStyle())
+                    .toggleStyle(GreenToggleStyle())
                     .onChange(of: gameState.showIntroOnLaunch) { _, _ in gameState.saveSettings() }
             }
             Spacer(minLength: 4)
@@ -1868,7 +2009,7 @@ private struct SettingsJournalContent: View {
                     }
                 ))
                 .labelsHidden()
-                .toggleStyle(GreenRedToggleStyle())
+                .toggleStyle(GreenToggleStyle())
             }
 
             SectionRule()
@@ -2029,9 +2170,9 @@ private struct SettingsJournalContent: View {
         // Per-civilization + diary (dimmed when master is off)
         VStack(spacing: 6) {
             soundRow(icon: "𓂀",  label: "Egyptian",    isOn: $sm.egyptEnabled,    sfSymbol: false)
-            soundRow(icon: "ᚱ",   label: "Norse",       isOn: $sm.norseEnabled,    sfSymbol: false)
+            soundRow(icon: "ᚢ",   label: "Norse",       isOn: $sm.norseEnabled,    sfSymbol: false)
             soundRow(icon: "𒀭",  label: "Sumerian",    isOn: $sm.sumerianEnabled, sfSymbol: false)
-            soundRow(icon: "🌿",  label: "Maya",        isOn: $sm.mayaEnabled,     sfSymbol: false)
+            soundRow(icon: "☽",   label: "Maya",        isOn: $sm.mayaEnabled,     sfSymbol: false)
             soundRow(icon: "ᚁ",   label: "Celtic",      isOn: $sm.celticEnabled,   sfSymbol: false)
             soundRow(icon: "☰",   label: "Chinese",     isOn: $sm.chineseEnabled,  sfSymbol: false)
             soundRow(icon: "book.fill",      label: "Field Diary",    isOn: $sm.journalEnabled)
@@ -2081,7 +2222,7 @@ private struct SettingsJournalContent: View {
             Spacer()
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .toggleStyle(GreenRedToggleStyle())
+                .toggleStyle(GreenToggleStyle())
         }
     }
 }
@@ -2237,7 +2378,7 @@ private struct DrManduContent: View {
 
             Spacer(minLength: 10)
 
-            HandNote(text: "Variants complicate it further: one tablet forbids identical symbols from touching on any side; another hides invisible chamber boundaries that must also be respected. But the Latin square is always the foundation.", color: Color.inkRed.opacity(0.75))
+            HandNote(text: "Variants complicate it further: one tablet is best read through each cell's neighbors; another hides invisible chamber boundaries that must also be respected. But the Latin square is always the foundation.", color: Color.inkRed.opacity(0.75))
         }
     }
 }
@@ -2257,10 +2398,10 @@ private struct EgyptPuzzleContent: View {
             HandTitle(text: "The Five Variants", size: 16, color: .inkBlue)
                 .padding(.bottom, 4)
             variantRow(num: "I",   rule: "Row & Column Rule",     desc: "The pure Latin square. One of each, everywhere.")
-            variantRow(num: "II",  rule: "No Adjacent Rule",      desc: "No symbol may touch a copy of itself on any side.")
+            variantRow(num: "II",  rule: "Neighbor Rule",         desc: "The same law, read first through the cells on every side.")
             variantRow(num: "III", rule: "Hidden Chambers Rule",  desc: "Invisible regions each demand one of every symbol.")
             variantRow(num: "IV",  rule: "Five Forces",           desc: "Five symbols, five directions — larger grid.")
-            variantRow(num: "V",   rule: "Pure Deduction",        desc: "Only five anchors. All else follows from reason alone.")
+            variantRow(num: "V",   rule: "Pure Deduction",        desc: "As few anchors as possible. All else follows from reason alone.")
             SectionRule()
             HandNote(text: "Solve all five tablets to decode Egypt's row on the Tablet of Mandu.", color: Color.inkBlue.opacity(0.8))
         }
@@ -2271,7 +2412,8 @@ private struct EgyptPuzzleContent: View {
             Text(num)
                 .font(handFont(13, bold: true))
                 .foregroundStyle(Color.inkBlue.opacity(0.7))
-                .frame(width: 22, alignment: .leading)
+                .fixedSize()
+                .frame(width: 30, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule)
                     .font(handFont(13, bold: true))
@@ -2303,7 +2445,6 @@ private struct MesopotamiaPuzzleContent: View {
             Spacer(minLength: 8)
             HandNote(text: "This is not about arrangement. It is about substitution and revelation. Find the pattern in what is already shown. The cipher will cascade open from there.", color: Color.inkRed.opacity(0.75))
             SectionRule()
-            HandNote(text: "Coming in the next phase of the Mandu Expedition.", color: Color.inkSepia.opacity(0.45))
         }
     }
 }
@@ -2320,7 +2461,7 @@ private struct GreecePuzzleContent: View {
             Spacer(minLength: 10)
             HandBody(text: "The five stones do not share a single law. Each was carved by a different hand in a different season, and each carries its own rule. The title of each stone is the Druid's clue — read it before you carve a single mark.")
             Spacer(minLength: 6)
-            HandBody(text: "The Climbing Stone: every row and every column rises without falling.\nThe Sinking Stone: every row and every column falls without rising.\nThe Braided Branches: checkerboard law — odd values on one color, even values on the other.\nThe Scattered Grove: no two touching cells may share the same mark — neither edge nor corner.\nThe Reflected Stone: each row is a palindrome — the right half mirrors the left.")
+            HandBody(text: "The Climbing Stone: every row and every column rises without falling.\nThe Sinking Stone: every row and every column falls without rising.\nThe Braided Branches: checkerboard law — odd values on one color, even values on the other.\nThe Scattered Grove: no two cells side by side, or one above the other, may share the same mark.\nThe Reflected Stone: each row is a palindrome — the right half mirrors the left.")
             SectionRule()
             HandTitle(text: "Dr. Mandu's Notes", size: 16, color: .inkBlue)
                 .padding(.bottom, 4)
@@ -2328,7 +2469,6 @@ private struct GreecePuzzleContent: View {
             Spacer(minLength: 8)
             HandNote(text: "The title is not decoration. The Druids named every stone for a reason. If you are lost, look at what the stone is called.", color: Color.inkRed.opacity(0.75))
             SectionRule()
-            HandNote(text: "Coming in the next phase of the Mandu Expedition.", color: Color.inkSepia.opacity(0.45))
         }
     }
 }
@@ -2351,7 +2491,6 @@ private struct ChinaPuzzleContent: View {
             Spacer(minLength: 8)
             HandNote(text: "Rotation is everything. The same piece that seems wrong at one angle becomes the only piece that fits when turned. Do not force it. Turn it.", color: Color.inkRed.opacity(0.75))
             SectionRule()
-            HandNote(text: "Coming in the next phase of the Mandu Expedition.", color: Color.inkSepia.opacity(0.45))
         }
     }
 }
@@ -2361,7 +2500,7 @@ private struct ChinaPuzzleContent: View {
 private struct NorsePuzzleContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            puzzlePageHeader(emblem: "ᛚ", civ: "Norse", puzzle: "Pathfinding",
+            puzzlePageHeader(emblem: "ᚢ", civ: "Norse", puzzle: "Pathfinding",
                              tagline: "Navigation · Survival · The Runic Way")
             SectionRule()
             HandBody(text: "The Norse runestone tablets are pathfinding puzzles. You must trace a route through the stone that visits each symbol in the correct sequence, never crossing your own path, navigating from start to finish by instinct and memory.")
@@ -2374,7 +2513,6 @@ private struct NorsePuzzleContent: View {
             Spacer(minLength: 8)
             HandNote(text: "Do not try to plan the entire route at once. Follow the force of the runes. The path will make itself known.", color: Color.inkRed.opacity(0.75))
             SectionRule()
-            HandNote(text: "Coming in the next phase of the Mandu Expedition.", color: Color.inkSepia.opacity(0.45))
         }
     }
 }
@@ -2384,7 +2522,7 @@ private struct NorsePuzzleContent: View {
 private struct MesoamericanPuzzleContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            puzzlePageHeader(emblem: "ᛚ", civ: "Maya", puzzle: "Pattern & Rhythm",
+            puzzlePageHeader(emblem: "☽", civ: "Maya", puzzle: "Pattern & Rhythm",
                              tagline: "Cycle · Calendar · The Interlocking Wheels")
             SectionRule()
             HandBody(text: "The Maya calendar tablets are pattern puzzles. Symbols repeat in precise, interlocking cycles — the 260-day Tzolk'in turning inside the 365-day Haab', producing a great cycle that repeats once every 52 years. Identify the rhythm and you can fill every gap.")
@@ -2397,7 +2535,6 @@ private struct MesoamericanPuzzleContent: View {
             Spacer(minLength: 8)
             HandNote(text: "This is not logic in the Greek sense, and not balance in the Egyptian sense. It is rhythm. Trust what you feel repeating.", color: Color.inkRed.opacity(0.75))
             SectionRule()
-            HandNote(text: "Coming in the next phase of the Mandu Expedition.", color: Color.inkSepia.opacity(0.45))
         }
     }
 }
@@ -2438,11 +2575,11 @@ private struct GameDesignNotesContent: View {
 
                 // MARK: Civilization Roles — Mastermind Pieces
                 HandTitle(text: "Mastermind Pieces — Tree of Life Roles")
-                HandNote(text: "Each civ's mastermind piece is either the key it received from the previous civilization, or — for Egypt — the key it kept for itself.", color: Color.inkSepia.opacity(0.65))
+                HandNote(text: "Each civ's mastermind piece is the mark its Level 5 reveals. Egypt reveals two: the Djed is its own piece, the Neter only points to Sumer.", color: Color.inkSepia.opacity(0.65))
                 designRow(symbol: "𒀭", civ: "Sumerian", role: "BOUGH",  note: "AN — the heavenward reach. Produced by Sumerian, kept as its own piece.")
-                designRow(symbol: "ᛚ",  civ: "Maya",     role: "WATER",  note: "Laguz — the water rune received from Norse. What Norse passed down, Maya carries.")
-                designRow(symbol: "𓊹", civ: "Egypt",    role: "TRUNK",  note: "Neter — the divine flag Egypt kept. It gave the Djed to Norse; kept the Neter.")
-                designRow(symbol: "𓊽", civ: "Norse",    role: "ROOTS",  note: "Djed pillar received from Egypt. What Egypt passed down, Norse carries into the ground.")
+                designRow(symbol: "≋",  civ: "Maya",     role: "WATER",  note: "Three waves — the primordial sea the tree grows from.")
+                designRow(symbol: "𓊽", civ: "Egypt",    role: "TRUNK",  note: "Djed pillar — what endures. Also the clue for Norse L1.")
+                designRow(symbol: "ᛉ",  civ: "Norse",    role: "ROOTS",  note: "Algiz — arms reaching down like roots. Also the clue for Maya L1.")
                 designRow(symbol: "ᚅ",  civ: "Celtic",   role: "FROND",  note: "Nion/Ash — produced by Celtic, kept as its own piece.")
                 designRow(symbol: "☰",  civ: "China",    role: "SOLAR",  note: "Qian trigram — unique to China. Not received from anyone; the final light.")
                 designRow(symbol: "ᚱ",  civ: "— (Ramer)", role: "DECOY", note: "Already on the tablet when found. Belongs to no civilization. Always left over.")
@@ -2451,7 +2588,7 @@ private struct GameDesignNotesContent: View {
 
                 // MARK: Mandu Tablet — Correct Order
                 HandTitle(text: "Mandu Tablet — Correct Left-to-Right Order")
-                HandNote(text: "𒀭  ·  ᛚ  ·  𓊹  ·  𓊽  ·  ᚅ  ·  ☰", color: Color.inkBlue)
+                HandNote(text: "𒀭  ·  ≋  ·  𓊽  ·  ᛉ  ·  ᚅ  ·  ☰", color: Color.inkBlue)
                 HandNote(text: "Sumerian · Maya · Egypt · Norse · Celtic · China", color: Color.inkSepia.opacity(0.75))
                 HandNote(text: "BOUGH · WATER · TRUNK · ROOTS · FROND · SOLAR", color: Color.inkSepia.opacity(0.55))
                 HandNote(text: "Logic: bough reaches up, water rises through it, trunk holds, roots drink, frond spreads, solar reveals all.", color: Color.inkSepia.opacity(0.45))
@@ -2463,23 +2600,11 @@ private struct GameDesignNotesContent: View {
                 HandNote(text: "Egypt is the only civilization that produces TWO keys — one for each of its two Tier 2 successors.", color: Color.inkSepia.opacity(0.65))
                 keyChainRow(from: "Egypt", produces: "𓊽 Djed",  to: "Norse L1",        note: "The pillar — what endures when everything falls")
                 keyChainRow(from: "Egypt", produces: "𓊹 Neter", to: "Sumerian L1",     note: "The divine flag — before the name of every god")
-                keyChainRow(from: "Norse",    produces: "ᛚ Laguz", to: "Maya L1",        note: "Water rune — flow toward the lowest place")
+                keyChainRow(from: "Norse",    produces: "ᛉ Algiz", to: "Maya L1",        note: "Root rune — arms reaching down")
                 keyChainRow(from: "Sumerian", produces: "𒀭 AN",   to: "Celtic L1",      note: "Heaven — the divine anchor above the flood")
-                keyChainRow(from: "Maya",     produces: "ᚅ Nion",  to: "China L1 slot 1", note: "The ash — water was always reaching upward")
-                keyChainRow(from: "Celtic",   produces: "ᚅ Nion",  to: "China L1 slot 2", note: "Same symbol, second source — the player's aha moment")
-                keyChainRow(from: "China",    produces: "—",        to: "Mandu Tablet",   note: "Final civ — no key produced, unlocks the mastermind")
-
-                SectionRule()
-
-                // MARK: Key Chain → Mastermind Piece Traceability
-                HandTitle(text: "Key Chain → Mastermind Piece")
-                HandNote(text: "What you receive, you contribute.", color: Color.inkSepia.opacity(0.65))
-                traceRow(civ: "Egypt",    received: "nothing",   produced: "𓊽 𓊹", mastermind: "𓊹", logic: "Gave Djed to Norse, kept Neter")
-                traceRow(civ: "Norse",    received: "𓊽",        produced: "ᛚ",    mastermind: "𓊽", logic: "Carries what Egypt passed down")
-                traceRow(civ: "Sumerian", received: "𓊹",        produced: "𒀭",   mastermind: "𒀭", logic: "Keeps what it produces for Celtic")
-                traceRow(civ: "Maya",     received: "ᛚ",         produced: "ᚅ",    mastermind: "ᛚ",  logic: "Carries what Norse passed down")
-                traceRow(civ: "Celtic",   received: "𒀭",        produced: "ᚅ",    mastermind: "ᚅ",  logic: "Keeps what it produces for China")
-                traceRow(civ: "China",    received: "ᚅ ᚅ",       produced: "—",    mastermind: "☰",  logic: "Unique — the final light, not passed on")
+                keyChainRow(from: "Maya",     produces: "≋ Waves", to: "China L1 hook",   note: "The sea the tree grows from")
+                keyChainRow(from: "Celtic",   produces: "ᚅ Nion",  to: "China L1 strip",  note: "The ash — leaf of the same tree as Yggdrasil")
+                keyChainRow(from: "China",    produces: "☰ Qian",  to: "Mandu Tablet",   note: "Final civ — unlocks the mastermind")
 
                 SectionRule()
 
@@ -2488,10 +2613,9 @@ private struct GameDesignNotesContent: View {
                 HandNote(text: "Six candidates shown when player taps the '?' in a Level 1 key gate. Correct answer marked ✓.", color: Color.inkSepia.opacity(0.55))
                 decoyRow(puzzle: "Norse L1",          correct: "𓊽", choices: "𓊽 · 𓅱 · 𓆑 · 𓇳 · 𓈖 · 𓊪")
                 decoyRow(puzzle: "Sumerian L1",       correct: "𓊹", choices: "𓊽 · 𓏏 · 𓂀 · 𓇌 · 𓊹 · 𓃭")
-                decoyRow(puzzle: "Maya L1",           correct: "ᛚ",  choices: "ᛚ · ᚠ · ᚢ · ᛟ · ᛏ · ᚾ")
+                decoyRow(puzzle: "Maya L1",           correct: "ᛉ",  choices: "ᛉ · ᚠ · ᚢ · ᛟ · ᛏ · ᚾ")
                 decoyRow(puzzle: "Celtic L1",         correct: "𒀭", choices: "𒀭 · 𒀯 · 𒆷 · 𒄑 · 𒐈 · 𒀰")
-                decoyRow(puzzle: "China L1 slot 1",   correct: "ᚅ",  choices: "ᚅ · ᚁ · ᚂ · ᚃ · ᚄ · ᛚ")
-                decoyRow(puzzle: "China L1 slot 2",   correct: "ᚅ",  choices: "ᚅ · 𒀭 · 𓊽 · ᛚ · 𓇳 · 𒆷")
+                HandNote(text: "China L1 has no picker: ≋ and ᚅ are carved into the pieces and must land side by side.", color: Color.inkSepia.opacity(0.55))
 
                 SectionRule()
 
@@ -2567,29 +2691,6 @@ private struct GameDesignNotesContent: View {
         }
     }
 
-    private func traceRow(civ: String, received: String, produced: String, mastermind: String, logic: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Text(mastermind)
-                .font(handFont(18))
-                .foregroundStyle(Color.inkBlue)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(civ)
-                        .font(handFont(12, bold: true))
-                        .foregroundStyle(Color.inkSepia)
-                    Text("received \(received)  ·  produced \(produced)")
-                        .font(handFont(11))
-                        .foregroundStyle(Color.inkSepia.opacity(0.55))
-                }
-                Text(logic)
-                    .font(handFont(11))
-                    .foregroundStyle(Color.inkSepia.opacity(0.45))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
     private func decoyRow(puzzle: String, correct: String, choices: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(puzzle)
@@ -2656,4 +2757,5 @@ private struct GameDesignNotesContent: View {
             gs.decodedMessages = [1: Level.level1.decodedMessage, 2: Level.level2.decodedMessage]
             return gs
         }())
+        .environment(SoundManager())
 }

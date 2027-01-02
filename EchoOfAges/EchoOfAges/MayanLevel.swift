@@ -161,6 +161,20 @@ struct MayanLevel: Identifiable {
         return true
     }
 
+    /// True when the revealed marks are enough to work out every blank by logic.
+    /// Each step of a wheel must be shown somewhere: on the wheel itself, or on its
+    /// partner wheel in the pairing puzzles (Levels 3 and 4).
+    var isSolvableByLogic: Bool {
+        let isPairing = id == 3 || id == 4
+        let shownSteps: [Set<Int>] = cycles.map { cycle in
+            Set(cycle.revealedPositions.map { ($0 + cycle.startOffset) % cycle.symbols.count })
+        }
+        let allShown = shownSteps.reduce(into: Set<Int>()) { $0.formUnion($1) }
+        return zip(cycles, shownSteps).allSatisfy { cycle, own in
+            (isPairing ? allShown : own).count == cycle.symbols.count
+        }
+    }
+
     /// True when every non-anchor cell has been filled by the player (right or wrong).
     func isFullyFilled(_ playerGrid: [[MayanGlyph?]]) -> Bool {
         guard playerGrid.count == cycles.count else { return false }
@@ -241,7 +255,7 @@ extension MayanLevel {
             newGlyphs: [.kin, .imix, .ik, .tzolk, .haab],
             artifact: "sun.max.fill",
             journalTitle: "The First Sunrise",
-            journalBody: "The tablet was pristine. Cleaner than anything we'd found in the Egyptian chamber — as if it had been sealed the same morning it was carved. The five glyphs ran in a perfect line, then repeated, with two positions left deliberately blank. A test, the priest's notes said. They gave students this tablet first. If you could not complete a single cycle, you were not ready to learn time."
+            journalBody: "The tablet was pristine. Cleaner than any of the Egyptian stones — as if it had been sealed the same morning it was carved. The five glyphs ran in a perfect line, then repeated, with two positions left deliberately blank. A test, the priest's notes said. They gave students this tablet first. If you could not complete a single cycle, you were not ready to learn time."
         )
     }
 
@@ -276,7 +290,7 @@ extension MayanLevel {
             newGlyphs: [],
             artifact: "calendar.circle.fill",
             journalTitle: "The Two Wheels",
-            journalBody: "The second tablet was mounted beside the first on the chamber wall, but carved by a different hand — lighter strokes, more confident. Two rows instead of one. I didn't understand at first. I kept trying to find a relationship between the rows, some hidden correspondence. There was none. They were simply two independent clocks, running at different speeds, recorded side by side because that is how you read time: all the wheels together, each one on its own terms."
+            journalBody: "The second tablet lay beside the first, but it was carved by a different hand — lighter strokes, more confident. Two rows instead of one. I didn't understand at first. I kept trying to find a relationship between the rows, some hidden correspondence. There was none. They were simply two independent clocks, running at different speeds, recorded side by side because that is how you read time: all the wheels together, each one on its own terms."
         )
     }
 
@@ -352,9 +366,10 @@ extension MayanLevel {
             outerRev = [0, 1, 3, 4]
             innerRev = [1, 3, 5]
         default:
-            // P=4, seqLen=8: 4 outer + 4 inner anchors → 8 blanks
+            // P=4, seqLen=8: 4 outer + 4 inner anchors → 8 blanks.
+            // Outer shows steps 1–2, inner shows steps 2–4, so every pair can be worked out.
             outerRev = [0, 1, 4, 5]
-            innerRev = [1, 3, 5, 7]
+            innerRev = [1, 2, 5, 7]
         }
 
         return MayanLevel(
@@ -386,9 +401,10 @@ extension MayanLevel {
     // ── Level 5 ───────────────────────────────────────────────────────────
     // 3 cycles, periods 3+4+5, seqLen=9, 11 blanks.
     // Each cycle's symbols are independently shuffled.
+    // Every step of every wheel is shown at least once, so no symbol has to be guessed.
     //   Sun Wheel  (period 3): blanks at {2,3,5,7}   revealed {0,1,4,6,8}
-    //   Year Wheel (period 4): blanks at {2,3,6,7}   revealed {0,1,4,5,8}
-    //   Long Wheel (period 5): blanks at {3,4,8}     revealed {0,1,2,5,6,7}
+    //   Year Wheel (period 4): blanks at {3,5,6,8}   revealed {0,1,2,4,7}
+    //   Long Wheel (period 5): blanks at {3,6,7}     revealed {0,1,2,4,5,8}
     static func generateLevel5() -> MayanLevel {
         let sunSymbols  = Array(MayanGlyph.allCases.shuffled().prefix(3))
         let yearSymbols = Array(MayanGlyph.allCases.shuffled().prefix(4))
@@ -410,9 +426,9 @@ extension MayanLevel {
                 MayanCycle(label: "Sun Wheel",  symbols: sunSymbols,  startOffset: 0,
                            revealedPositions: [0,1,4,6,8]),
                 MayanCycle(label: "Year Wheel", symbols: yearSymbols, startOffset: 0,
-                           revealedPositions: [0,1,4,5,8]),
+                           revealedPositions: [0,1,2,4,7]),
                 MayanCycle(label: "Long Wheel", symbols: longSymbols, startOffset: 0,
-                           revealedPositions: [0,1,2,5,6,7])
+                           revealedPositions: [0,1,2,4,5,8])
             ],
             sequenceLength: 9,
             decodedMessage: "Wakah-Chan does not grow — it turns. The World Tree is the axle of the world, and the world is the wheel. Every ending is the beginning of the same cycle wearing a different name. KIN returns. HAAB returns. The Calendar Round returns every fifty-two years. Wakah-Chan has been turning since before the first human opened their eyes. It will be turning after the last one closes theirs. Stand at the centre. Feel it turn.",

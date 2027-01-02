@@ -31,15 +31,11 @@ struct GameView: View {
     @State private var gridFrame:    CGRect = .zero
     @State private var decipherFrame: CGRect = .zero
 
-    private var isPadLandscape: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad
-    }
-
     // MARK: iPad landscape — two-panel layout
 
     @ViewBuilder
     private func iPadLandscapeBody(geo: GeometryProxy) -> some View {
-        ZStack(alignment: .top) {
+        ZStack {
             stoneBackground
 
             VStack(spacing: 0) {
@@ -47,15 +43,13 @@ struct GameView: View {
 
                 HStack(spacing: 0) {
                     // LEFT PANEL — grid gets as much space as possible
-                    let leftWidth  = geo.size.width * 0.68
+                    let leftWidth  = PuzzleLayout.boardColumn(width: geo.size.width)
                     let gridHeight = geo.size.height - 60   // minus header
                     ZStack {
                         GlyphGridView(availableWidth: leftWidth - 16,
                                       availableHeight: gridHeight - 16,
                                       maxCellSize: 140)
-                            .background(GeometryReader { g in
-                                Color.clear.onAppear { gridFrame = g.frame(in: .global) }
-                            })
+                            .trackGlobalFrame { gridFrame = $0 }
                     }
                     .frame(width: leftWidth)
                     .frame(maxHeight: .infinity)
@@ -67,38 +61,27 @@ struct GameView: View {
                         .frame(maxHeight: .infinity)
 
                     // RIGHT PANEL — controls, vertically centred
-                    VStack {
-                        Spacer()
-                        VStack(spacing: 16) {
-                            levelTitle
+                    VStack(spacing: 16) {
+                        levelTitle
 
-                            VStack(spacing: 12) {
-                                palette
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear { paletteFrame = g.frame(in: .global) }
-                                    })
-                                actionRow
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear {
-                                            let f = g.frame(in: .global)
-                                            decipherFrame = CGRect(x: f.midX, y: f.minY,
-                                                                   width: f.width / 2, height: f.height)
-                                        }
-                                    })
-                            }
-                            .padding(14)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Color.stoneMid.opacity(0.35))
-                                    .overlay(RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color.goldDark.opacity(0.35), lineWidth: 1))
-                            )
-
-                            secondaryRow
+                        VStack(spacing: 12) {
+                            palette
+                                .trackGlobalFrame { paletteFrame = $0 }
+                            actionRow
+                                .trackGlobalFrame { decipherFrame = rightHalf(of: $0) }
                         }
-                        .padding(.horizontal, 16)
-                        Spacer()
+                        .padding(14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.stoneMid.opacity(0.35))
+                                .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Color.goldDark.opacity(0.35), lineWidth: 1))
+                        )
+
+                        secondaryRow
                     }
+                    .padding(.horizontal, 16)
+                    .centredOrScrolling()
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -112,6 +95,7 @@ struct GameView: View {
                     .transition(.scale(scale: 0.93).combined(with: .opacity))
                     .zIndex(10)
             }
+            nudgeOverlay
             if let d = restoredDate {
                 VStack {
                     Spacer()
@@ -132,14 +116,37 @@ struct GameView: View {
         }
     }
 
+    // MARK: First-play tutorial
+
+    @ViewBuilder
+    private var nudgeOverlay: some View {
+        // First-play Egyptian nudge — level 1 only, fires once ever
+        if showNudge && !paletteFrame.isEmpty && !gridFrame.isEmpty && !decipherFrame.isEmpty {
+            EgyptianNudge(
+                isVisible: $showNudge,
+                paletteFrame:  paletteFrame,
+                gridFrame:     gridFrame,
+                decipherFrame: decipherFrame
+            )
+            .environmentObject(gameState)
+            .transition(.opacity)
+            .zIndex(20)
+        }
+    }
+
+    /// Decipher is the right-hand button of the action row.
+    private func rightHalf(of f: CGRect) -> CGRect {
+        CGRect(x: f.midX, y: f.minY, width: f.width / 2, height: f.height)
+    }
+
     // MARK: Body
 
     var body: some View {
         GeometryReader { geo in
-            if isPadLandscape && geo.size.width > geo.size.height {
+            if PuzzleLayout.isSideBySide(geo.size) {
                 iPadLandscapeBody(geo: geo)
             } else {
-            ZStack(alignment: .top) {
+            ZStack {
                 stoneBackground
 
                 VStack(spacing: 0) {
@@ -153,28 +160,14 @@ struct GameView: View {
                             GlyphGridView(availableWidth: geo.size.width - 32,
                                           availableHeight: 600)
                                 .padding(.horizontal, 16)
-                                .background(GeometryReader { g in
-                                    Color.clear.onAppear {
-                                        gridFrame = g.frame(in: .global)
-                                    }
-                                })
+                                .trackGlobalFrame { gridFrame = $0 }
 
                             // Palette + action buttons in a shared card
                             VStack(spacing: 12) {
                                 palette
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear {
-                                            paletteFrame = g.frame(in: .global)
-                                        }
-                                    })
+                                    .trackGlobalFrame { paletteFrame = $0 }
                                 actionRow
-                                    .background(GeometryReader { g in
-                                        Color.clear.onAppear {
-                                            let f = g.frame(in: .global)
-                                            decipherFrame = CGRect(x: f.midX, y: f.minY,
-                                                                   width: f.width / 2, height: f.height)
-                                        }
-                                    })
+                                    .trackGlobalFrame { decipherFrame = rightHalf(of: $0) }
                             }
                             .padding(14)
                             .background(
@@ -203,18 +196,7 @@ struct GameView: View {
                         .zIndex(10)
                 }
 
-                // First-play Egyptian nudge — level 1 only, fires once ever
-                if showNudge && !paletteFrame.isEmpty && !gridFrame.isEmpty && !decipherFrame.isEmpty {
-                    EgyptianNudge(
-                        isVisible: $showNudge,
-                        paletteFrame:  paletteFrame,
-                        gridFrame:     gridFrame,
-                        decipherFrame: decipherFrame
-                    )
-                    .environmentObject(gameState)
-                    .transition(.opacity)
-                    .zIndex(20)
-                }
+                nudgeOverlay
 
                 // Restore banner
                 if let d = restoredDate {
@@ -301,7 +283,7 @@ struct GameView: View {
                 .foregroundStyle(Color.goldBright)
                 .tracking(1)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.6)
 
             Spacer()
 
@@ -331,6 +313,7 @@ struct GameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 
@@ -421,8 +404,8 @@ struct GameView: View {
                 .lineLimit(1)
             // Rule description — changes per puzzle variant
             Text(gameState.currentLevel.variant.ruleDescription)
-                .font(EgyptFont.body(12))
-                .foregroundStyle(Color.goldDark.opacity(0.85))
+                .font(EgyptFont.body(14))
+                .foregroundStyle(Color.papyrus.opacity(0.90))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)
@@ -534,6 +517,7 @@ struct GameView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(Color.goldDark.opacity(0.55), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 
@@ -582,12 +566,9 @@ struct GlyphGridView: View {
     private var level: Level { gameState.currentLevel }
 
     private var cellSize: CGFloat {
-        let hSpacing = CGFloat(level.cols - 1) * 6
-        let vSpacing = CGFloat(level.rows - 1) * 6
-        let pad: CGFloat = 20
-        let byWidth  = (availableWidth  - hSpacing - pad) / CGFloat(level.cols)
-        let byHeight = (availableHeight - vSpacing - pad) / CGFloat(level.rows)
-        return min(byWidth, byHeight, maxCellSize)
+        PuzzleLayout.gridCell(columns: level.cols, rows: level.rows, spacing: 6,
+                              availableWidth: availableWidth, availableHeight: availableHeight,
+                              maxCell: maxCellSize)
     }
 
     var body: some View {
@@ -685,13 +666,13 @@ struct FieldNotesModal: View {
                         ForEach(Array(gameState.currentLevel.inscriptions.enumerated()), id: \.offset) { _, note in
                             HStack(alignment: .top, spacing: 16) {
                                 Text("𓏲")
-                                    .font(.system(size: 36))
+                                    .font(.system(size: 28))
                                     .foregroundStyle(Color.goldDark)
                                     .padding(.top, 4)
                                 Text(acrosticUnderlined(note, letter: acrostic))
-                                    .font(EgyptFont.bodyItalic(30))
+                                    .font(EgyptFont.bodyItalic(22))
                                     .foregroundStyle(Color.papyrus)
-                                    .lineSpacing(10)
+                                    .lineSpacing(7)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(.horizontal, 24)
@@ -709,6 +690,7 @@ struct FieldNotesModal: View {
 
                 closeButton
             }
+            .fillSheet()
         }
     }
 }
@@ -788,6 +770,7 @@ struct KnownGlyphsModal: View {
 
                 closeButton
             }
+            .fillSheet()
         }
     }
 }

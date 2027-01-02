@@ -87,8 +87,8 @@ enum CelticMechanic: Equatable {
     /// One-line rule shown in the rule banner and help dialog.
     var ruleLabel: String {
         switch self {
-        case .ascending:  return "The stone rises — each mark must be greater than the one before it, in every row and every column"
-        case .descending: return "The stone sinks — each mark must be lesser than the one before it, in every row and every column"
+        case .ascending:  return "The stone rises — no mark may be less than the one before it, in any row or any column"
+        case .descending: return "The stone sinks — no mark may be greater than the one before it, in any row or any column"
         case .braided:    return "The branches weave — two families of marks braid through the grove; each position in the stone belongs to one family alone"
         case .scattered:  return "The grove scatters — no two marks that stand side by side, in any row or column, may share the same value"
         case .reflected:  return "The stone mirrors — each row must read the same from left to right as from right to left"
@@ -401,36 +401,69 @@ enum CelticGenerator {
 
     // MARK: Public entry point
 
-    static func generate(difficulty: CelticDifficulty) -> CelticPuzzle {
+    /// A small stone is often dull: only one try in eight succeeds on the first one. So it takes
+    /// many tries before settling for less.
+    static func generate(difficulty: CelticDifficulty, tries: Int = 1000) -> CelticPuzzle {
+        let rows = difficulty.rows; let cols = difficulty.cols
+        let hasVariety: ([[Int]]) -> Bool = { Set($0.flatMap { $0 }).count >= 3 }
         switch difficulty.mechanic {
-        case .ascending:  return generateOrdered(difficulty: difficulty, ascending: true)
-        case .descending: return generateOrdered(difficulty: difficulty, ascending: false)
-        case .braided:    return generateBraided(difficulty: difficulty)
-        case .scattered:  return generateScattered(difficulty: difficulty)
-        case .reflected:  return generateReflected(difficulty: difficulty)
+        case .ascending, .descending:
+            let ascending = difficulty.mechanic == .ascending
+            return carve(difficulty: difficulty, tries: tries,
+                         tableau: { randomOrderedTableau(rows: rows, cols: cols, ascending: ascending) },
+                         isInteresting: { isOrderedInteresting($0, rows: rows, cols: cols, ascending: ascending) })
+        case .braided:
+            return carve(difficulty: difficulty, tries: tries,
+                         tableau: { randomBraidedTableau(rows: rows, cols: cols) }, isInteresting: hasVariety)
+        case .scattered:
+            return carve(difficulty: difficulty, tries: tries,
+                         tableau: { randomScatteredTableau(rows: rows, cols: cols) }, isInteresting: hasVariety)
+        case .reflected:
+            return carve(difficulty: difficulty, tries: tries,
+                         tableau: { randomReflectedTableau(rows: rows, cols: cols) },
+                         isInteresting: { isReflectedInteresting($0, rows: rows) })
         }
+    }
+
+    // MARK: - Carving
+
+    /// Carves random stones until one is interesting and hides enough marks. If none does,
+    /// returns the stone that hides the most, so there is always something to work out:
+    /// even a dull stone can lose a mark, because its row's sum gives the mark back.
+    private static func carve(
+        difficulty: CelticDifficulty, tries: Int,
+        tableau: () -> [[Int]], isInteresting: ([[Int]]) -> Bool
+    ) -> CelticPuzzle {
+        let rows = difficulty.rows; let cols = difficulty.cols
+        let isReflected = difficulty.mechanic == .reflected
+
+        func dug(_ tab: [[Int]]) -> (puzzle: CelticPuzzle, blanks: Int) {
+            let rSums = rowSums(tab, rows: rows)
+            let cSums = colSums(tab, rows: rows, cols: cols)
+            let all = allCells(tab, rows: rows, cols: cols)
+            let given = isReflected
+                ? digHolesReflected(rows: rows, cols: cols, rowSums: rSums, colSums: cSums,
+                                    givenValues: all, targetCanonical: difficulty.targetBlanks)
+                : digHoles(rows: rows, cols: cols, rowSums: rSums, colSums: cSums,
+                           givenValues: all, targetBlanks: difficulty.targetBlanks, mechanic: difficulty.mechanic)
+            // A reflected stone counts only the half the player fills
+            let blanks = all.keys.filter { given[$0] == nil && (!isReflected || $0.col <= cols / 2) }.count
+            return (puzzle(from: tab, given: given, rSums: rSums, cSums: cSums, difficulty: difficulty), blanks)
+        }
+
+        let enough = max(1, difficulty.targetBlanks * 6 / 10)
+        var best: (puzzle: CelticPuzzle, blanks: Int)?
+        for _ in 0..<tries {
+            let tab = tableau()
+            guard isInteresting(tab) else { continue }
+            let stone = dug(tab)
+            if stone.blanks >= enough { return stone.puzzle }
+            if stone.blanks > best?.blanks ?? 0 { best = stone }
+        }
+        return best?.puzzle ?? dug(tableau()).puzzle
     }
 
     // MARK: - Ascending / Descending
-
-    private static func generateOrdered(difficulty: CelticDifficulty, ascending: Bool) -> CelticPuzzle {
-        let rows = difficulty.rows; let cols = difficulty.cols
-        for _ in 0..<40 {
-            let tab = randomOrderedTableau(rows: rows, cols: cols, ascending: ascending)
-            guard isOrderedInteresting(tab, rows: rows, cols: cols, ascending: ascending) else { continue }
-            let rSums = rowSums(tab, rows: rows)
-            let cSums = colSums(tab, rows: rows, cols: cols)
-            let given = digHoles(
-                rows: rows, cols: cols, rowSums: rSums, colSums: cSums,
-                givenValues: allCells(tab, rows: rows, cols: cols),
-                targetBlanks: difficulty.targetBlanks, mechanic: difficulty.mechanic
-            )
-            guard rows * cols - given.count >= max(1, difficulty.targetBlanks * 6 / 10) else { continue }
-            return puzzle(from: tab, given: given, rSums: rSums, cSums: cSums, difficulty: difficulty)
-        }
-        let tab = randomOrderedTableau(rows: rows, cols: cols, ascending: ascending)
-        return fullyRevealed(difficulty: difficulty, tableau: tab)
-    }
 
     private static func randomOrderedTableau(rows: Int, cols: Int, ascending: Bool) -> [[Int]] {
         var g = Array(repeating: Array(repeating: 0, count: cols), count: rows)
@@ -459,24 +492,6 @@ enum CelticGenerator {
 
     // MARK: - Braided
 
-    private static func generateBraided(difficulty: CelticDifficulty) -> CelticPuzzle {
-        let rows = difficulty.rows; let cols = difficulty.cols
-        for _ in 0..<40 {
-            let tab = randomBraidedTableau(rows: rows, cols: cols)
-            guard Set(tab.flatMap { $0 }).count >= 3 else { continue }
-            let rSums = rowSums(tab, rows: rows)
-            let cSums = colSums(tab, rows: rows, cols: cols)
-            let given = digHoles(
-                rows: rows, cols: cols, rowSums: rSums, colSums: cSums,
-                givenValues: allCells(tab, rows: rows, cols: cols),
-                targetBlanks: difficulty.targetBlanks, mechanic: difficulty.mechanic
-            )
-            guard rows * cols - given.count >= max(1, difficulty.targetBlanks * 6 / 10) else { continue }
-            return puzzle(from: tab, given: given, rSums: rSums, cSums: cSums, difficulty: difficulty)
-        }
-        return fullyRevealed(difficulty: difficulty, tableau: randomBraidedTableau(rows: difficulty.rows, cols: difficulty.cols))
-    }
-
     private static func randomBraidedTableau(rows: Int, cols: Int) -> [[Int]] {
         var g = Array(repeating: Array(repeating: 0, count: cols), count: rows)
         let oddPool = [1, 3, 5]; let evenPool = [2, 4]
@@ -503,24 +518,6 @@ enum CelticGenerator {
 
     // MARK: - Scattered
 
-    private static func generateScattered(difficulty: CelticDifficulty) -> CelticPuzzle {
-        let rows = difficulty.rows; let cols = difficulty.cols
-        for _ in 0..<40 {
-            let tab = randomScatteredTableau(rows: rows, cols: cols)
-            guard Set(tab.flatMap { $0 }).count >= 3 else { continue }
-            let rSums = rowSums(tab, rows: rows)
-            let cSums = colSums(tab, rows: rows, cols: cols)
-            let given = digHoles(
-                rows: rows, cols: cols, rowSums: rSums, colSums: cSums,
-                givenValues: allCells(tab, rows: rows, cols: cols),
-                targetBlanks: difficulty.targetBlanks, mechanic: difficulty.mechanic
-            )
-            guard rows * cols - given.count >= max(1, difficulty.targetBlanks * 6 / 10) else { continue }
-            return puzzle(from: tab, given: given, rSums: rSums, cSums: cSums, difficulty: difficulty)
-        }
-        return fullyRevealed(difficulty: difficulty, tableau: randomScatteredTableau(rows: difficulty.rows, cols: difficulty.cols))
-    }
-
     private static func randomScatteredTableau(rows: Int, cols: Int) -> [[Int]] {
         var g = Array(repeating: Array(repeating: 0, count: cols), count: rows)
         for r in 0..<rows {
@@ -536,26 +533,6 @@ enum CelticGenerator {
     }
 
     // MARK: - Reflected
-
-    private static func generateReflected(difficulty: CelticDifficulty) -> CelticPuzzle {
-        let rows = difficulty.rows; let cols = difficulty.cols
-        for _ in 0..<40 {
-            let tab = randomReflectedTableau(rows: rows, cols: cols)
-            guard isReflectedInteresting(tab, rows: rows) else { continue }
-            let rSums = rowSums(tab, rows: rows)
-            let cSums = colSums(tab, rows: rows, cols: cols)
-            let given = digHolesReflected(
-                rows: rows, cols: cols, rowSums: rSums, colSums: cSums,
-                givenValues: allCells(tab, rows: rows, cols: cols),
-                targetCanonical: difficulty.targetBlanks
-            )
-            let canonicalTotal = rows * (cols / 2 + 1)
-            let canonicalGiven = given.keys.filter { $0.col <= cols / 2 }.count
-            guard canonicalTotal - canonicalGiven >= max(1, difficulty.targetBlanks * 6 / 10) else { continue }
-            return puzzle(from: tab, given: given, rSums: rSums, cSums: cSums, difficulty: difficulty)
-        }
-        return fullyRevealed(difficulty: difficulty, tableau: randomReflectedTableau(rows: difficulty.rows, cols: difficulty.cols))
-    }
 
     private static func randomReflectedTableau(rows: Int, cols: Int) -> [[Int]] {
         var g = Array(repeating: Array(repeating: 0, count: cols), count: rows)
@@ -624,15 +601,6 @@ enum CelticGenerator {
                      rowSums: rSums, colSums: cSums,
                      fixedCells: Set(given.keys), fixedValues: given, solution: t)
     }
-    private static func fullyRevealed(difficulty: CelticDifficulty, tableau: [[Int]]) -> CelticPuzzle {
-        let rows = difficulty.rows; let cols = difficulty.cols
-        let g = allCells(tableau, rows: rows, cols: cols)
-        return CelticPuzzle(rows: rows, cols: cols, mechanic: difficulty.mechanic,
-                            rowSums: rowSums(tableau, rows: rows),
-                            colSums: colSums(tableau, rows: rows, cols: cols),
-                            fixedCells: Set(g.keys), fixedValues: g, solution: tableau)
-    }
-
     private static func digHoles(
         rows: Int, cols: Int, rowSums: [Int], colSums: [Int],
         givenValues: [CelticCellCoord: Int],

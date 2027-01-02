@@ -30,7 +30,7 @@ struct ManduTabletView: View {
     @State private var treeProgress: CGFloat = 0
     @State private var revealStep   = 0
     @State private var showFullMsg  = false
-    @State private var isAnimating  = false
+    @State private var revealTask: Task<Void, Never>?
     @State private var voicePlayer: AVAudioPlayer?
 
     private var currentRowIndex: Int { gameState.masterMindGuessHistory.count }
@@ -47,7 +47,11 @@ struct ManduTabletView: View {
                     VStack(spacing: 18) {
                         titleBlock
                         gameBoard
-                        paletteSection
+                        if gameState.masterMindIsComplete {
+                            replayButton
+                        } else {
+                            paletteSection
+                        }
                         if let armed = gameState.masterMindArmedSymbol {
                             armedBanner(symbol: armed)
                                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -115,15 +119,28 @@ struct ManduTabletView: View {
 
     private var titleBlock: some View {
         VStack(spacing: 8) {
-            Text("Seven marks. Six chances.")
+            Text(gameState.masterMindIsComplete ? "The tablet is complete." : "Seven marks. Six chances.")
                 .font(EgyptFont.bodyItalic(24))
                 .foregroundStyle(ink)
                 .multilineTextAlignment(.center)
-            Text("● right position  ·  ○ right mark, wrong position")
+            Text(gameState.masterMindIsComplete ? "The word is REMEMBER." : "● right position  ·  ○ right mark, wrong position")
                 .font(EgyptFont.body(15))
                 .foregroundStyle(ink.opacity(0.75))
                 .multilineTextAlignment(.center)
         }
+    }
+
+    // MARK: - Replay Button
+
+    private var replayButton: some View {
+        Button {
+            HapticFeedback.tap()
+            startReveal()
+        } label: {
+            StoneButton(title: "Watch the Ending Again", icon: "sparkles", style: .gold)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 420)
     }
 
     // MARK: - Game Board (grows with each attempt)
@@ -269,7 +286,7 @@ struct ManduTabletView: View {
             : Array(repeating: Peg.empty, count: 6)
 
         return LazyVGrid(
-            columns: [GridItem(.fixed(11)), GridItem(.fixed(11)), GridItem(.fixed(11))],
+            columns: Array(repeating: GridItem(.fixed(11), spacing: 4), count: 3),
             spacing: 4
         ) {
             ForEach(0..<6, id: \.self) { i in
@@ -291,7 +308,8 @@ struct ManduTabletView: View {
                 }
             }
         }
-        .frame(width: 37)
+        .frame(width: 41)  // Three 11 pt dots and two 4 pt gaps
+        .padding(.horizontal, 4)
     }
 
     // MARK: - Symbol Palette
@@ -349,7 +367,8 @@ struct ManduTabletView: View {
                                         : (earned ? (isPlaced ? paper.opacity(0.25) : paper.opacity(0.50)) : paper.opacity(0.15)),
                                         lineWidth: isArmed ? 2.5 : 1.5)
                         )
-                        .frame(width: 44, height: 44)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 44, maxHeight: 44)  // Seven must fit a 375 pt iPhone
 
                     if earned {
                         Text(symbol)
@@ -396,7 +415,8 @@ struct ManduTabletView: View {
                                         : (isPlaced ? inkRed.opacity(0.30) : inkRed.opacity(0.75)),
                                         lineWidth: isArmed ? 2.5 : 1.5)
                         )
-                        .frame(width: 44, height: 44)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 44, maxHeight: 44)  // Seven must fit a 375 pt iPhone
 
                     Text(symbol)
                         .font(.system(size: 22))
@@ -503,16 +523,27 @@ struct ManduTabletView: View {
     // MARK: - Lore Note
 
     private var loreNote: some View {
-        Text("Six civilizations. Seven marks. One belongs to none of them.")
+        VStack(spacing: 8) {
+            Text("Six civilizations. Seven marks. One belongs to none of them.")
             .font(EgyptFont.bodyItalic(20))
             .foregroundStyle(ink)
             .multilineTextAlignment(.center)
             .padding(.top, 4)
+
+            if gameState.allSixCivsComplete && !gameState.masterMindIsComplete {
+                Text("The line around the rim gives the order. It is copied in your Field Diary, on the page called The Stone Tablet.")
+                    .font(EgyptFont.bodyItalic(16))
+                    .foregroundStyle(ink.opacity(0.75))
+                    .multilineTextAlignment(.center)
+            }
+        }
     }
 
     // MARK: - Dismiss helper
 
     private func dismissReveal() {
+        revealTask?.cancel()
+        revealTask = nil
         voicePlayer?.stop()
         voicePlayer = nil
         withAnimation(.easeInOut(duration: 0.6)) { showReveal = false }
@@ -521,62 +552,103 @@ struct ManduTabletView: View {
     // MARK: - Reveal Overlay
 
     private var revealOverlay: some View {
-        ZStack {
-            // ── Full-screen tree background ──────────────────────────
-            Image("tree_of_life_symbols")
-                .resizable()
-                .scaledToFill()
-                .ignoresSafeArea()
+        GeometryReader { geo in
+            let isLandscape = geo.size.width > geo.size.height
+
+            Group {
+                if isLandscape {
+                    // The tree is a tall picture, so show all of it beside the words
+                    HStack(spacing: 0) {
+                        treeImage
+                            .scaledToFit()
+                            .frame(maxWidth: geo.size.width * 0.45, maxHeight: .infinity)
+                        revealContent
+                            .padding(.top, 24)
+                    }
+                } else {
+                    revealContent
+                        .padding(.top, wordsTop(geo))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .background {
+                ZStack {
+                    Color.black
+                    if !isLandscape {
+                        // An overlay never sizes its parent, so the filled picture
+                        // can't push the words off the screen
+                        Color.clear
+                            .overlay { treeImage.scaledToFill() }
+                            .clipped()
+                        // Dark at the bottom so the cards stay readable
+                        LinearGradient(
+                            colors: [.black.opacity(0.10), .black.opacity(0.55), .black.opacity(0.80)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    }
+                }
                 .opacity(Double(treeProgress))
-                .scaleEffect(0.94 + 0.06 * treeProgress)
+                .ignoresSafeArea()
+            }
+        }
+        // A tap during the sequence shows all of it. Only the button leaves, so a
+        // stray tap can't lose the ending.
+        .contentShape(Rectangle())
+        .onTapGesture { finishReveal() }
+    }
 
-            // ── Gradient veil — dark at bottom so cards stay readable
-            LinearGradient(
-                colors: [
-                    Color.black.opacity(0.15),
-                    Color.black.opacity(0.55),
-                    Color.black.opacity(0.80)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+    /// Where the words start in portrait: below the medallions in the tree's branches, which
+    /// end 39.5% of the way down the picture. A squat screen shows the picture larger, so
+    /// they reach further down it.
+    private func wordsTop(_ geo: GeometryProxy) -> CGFloat {
+        let insets = geo.safeAreaInsets
+        let screen = CGSize(width: geo.size.width + insets.leading + insets.trailing,
+                            height: geo.size.height + insets.top + insets.bottom)
+        let pictureHeight = max(screen.height, screen.width * 1.5)
+        let medallionsEnd = pictureHeight * 0.395 - (pictureHeight - screen.height) / 2
+        return max(geo.size.height * 0.38, medallionsEnd - insets.top + 8)
+    }
+
+    private var treeImage: some View {
+        Image("tree_of_life_symbols")
+            .resizable()
             .opacity(Double(treeProgress))
+            .scaleEffect(0.94 + 0.06 * treeProgress)
+            .accessibilityLabel("The Tree of Life, bearing the marks of all six civilizations")
+    }
 
-            // ── Scrollable content ───────────────────────────────────
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 20) {
-                    // Top spacer — let the tree breathe at the top
-                    Spacer(minLength: UIScreen.main.bounds.height * 0.42)
+    /// The word stays in view, the newest card scrolls into view, the button comes last.
+    private var revealContent: some View {
+        VStack(spacing: 14) {
+            if revealStep > 0 {
+                VStack(spacing: 6) {
+                    Text("THE WORD IS")
+                        .font(EgyptFont.titleBold(18))
+                        .tracking(6)
+                        .foregroundStyle(gold.opacity(0.85))
+                    Text("REMEMBER")
+                        .font(EgyptFont.titleBold(40))
+                        .tracking(8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(gold)
+                        .shadow(color: gold.opacity(0.80), radius: 18)
+                }
+                .transition(.opacity)
 
-                    if revealStep > 0 || showFullMsg {
-                        // "THE WORD IS / REMEMBER" header
-                        VStack(spacing: 6) {
-                            Text("THE WORD IS")
-                                .font(EgyptFont.titleBold(18))
-                                .tracking(6)
-                                .foregroundStyle(gold.opacity(0.75))
-                            Text("REMEMBER")
-                                .font(EgyptFont.titleBold(40))
-                                .tracking(8)
-                                .foregroundStyle(gold)
-                                .shadow(color: gold.opacity(0.80), radius: 18)
-                        }
-                        .transition(.opacity)
-                        .padding(.bottom, 4)
+                goldRule
+            }
 
-                        goldRule
-
-                        // Civilization cards
-                        VStack(spacing: 10) {
-                            ForEach(Array(Civilization.all.enumerated()), id: \.offset) { i, civ in
-                                if revealStep > i {
-                                    civRevealCard(civ)
-                                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                                }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 10) {
+                        ForEach(Array(Civilization.all.enumerated()), id: \.offset) { i, civ in
+                            if revealStep > i {
+                                civRevealCard(civ)
+                                    .id(i)
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
                             }
                         }
-                        .animation(.easeOut(duration: 0.5), value: revealStep)
 
                         if showFullMsg {
                             VStack(spacing: 16) {
@@ -589,20 +661,45 @@ struct ManduTabletView: View {
                                     .padding(.horizontal, 8)
                                 goldRule
                             }
+                            .padding(.vertical, 10)
+                            .id("message")
                             .transition(.opacity)
-                            .animation(.easeOut(duration: 0.8), value: showFullMsg)
                         }
                     }
-
-                    Spacer(minLength: 60)
+                    .frame(maxWidth: 700)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
-                .animation(.easeOut(duration: 0.6), value: revealStep > 0)
+                .onChange(of: revealStep) { _, step in
+                    guard step > 0, !showFullMsg else { return }
+                    withAnimation(.easeOut(duration: 0.5)) { proxy.scrollTo(step - 1, anchor: .bottom) }
+                }
+                .task(id: showFullMsg) {
+                    guard showFullMsg else { return }
+                    // Wait for the message to be laid out. When the cards exactly fill the
+                    // screen there is nothing to scroll to until then.
+                    try? await Task.sleep(for: .seconds(0.3))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.easeOut(duration: 0.8)) { proxy.scrollTo("message", anchor: .top) }
+                }
+            }
+
+            // Holds its place from the first card, so the scrolling area never changes height
+            if revealStep > 0 {
+                Button {
+                    HapticFeedback.tap()
+                    dismissReveal()
+                } label: {
+                    StoneButton(title: "Continue", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: 420)
+                .opacity(showFullMsg ? 1 : 0)
+                .allowsHitTesting(showFullMsg)
+                .accessibilityHidden(!showFullMsg)
             }
         }
-        // Tap anywhere to dismiss
-        .contentShape(Rectangle())
-        .onTapGesture { dismissReveal() }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
     }
 
     private func civRevealCard(_ civ: Civilization) -> some View {
@@ -641,8 +738,7 @@ struct ManduTabletView: View {
     // MARK: - Reveal Sequencing
 
     private func startReveal() {
-        guard !isAnimating else { return }
-        isAnimating  = true
+        guard !showReveal else { return }
         revealStep   = 0
         showFullMsg  = false
         treeProgress = 0
@@ -650,7 +746,8 @@ struct ManduTabletView: View {
 
         // Fade out ambient tree_sound and play the voiced finale track once
         soundManager.fadeOutAndStop()
-        if let url = Bundle.main.url(forResource: "tree_sound_with_voice", withExtension: "mp3"),
+        if soundManager.masterEnabled, soundManager.isEnabled(for: .manduTablet),
+           let url = Bundle.main.url(forResource: "tree_sound_with_voice", withExtension: "mp3"),
            let player = try? AVAudioPlayer(contentsOf: url) {
             player.numberOfLoops = 0
             player.volume = 0.80
@@ -659,23 +756,32 @@ struct ManduTabletView: View {
             voicePlayer = player
         }
 
-        Task {
-            try? await Task.sleep(nanoseconds: 550_000_000)
-            await MainActor.run {
+        revealTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .seconds(0.55))
                 withAnimation(.easeInOut(duration: 3.8)) { treeProgress = 1.0 }
-            }
-            try? await Task.sleep(nanoseconds: 3_900_000_000)
-            for step in 1...Civilization.all.count {
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                await MainActor.run {
+                try await Task.sleep(for: .seconds(3.9))
+                for step in 1...Civilization.all.count {
+                    try await Task.sleep(for: .seconds(0.7))
                     withAnimation(.easeOut(duration: 0.5)) { revealStep = step }
                 }
-            }
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            await MainActor.run {
+                try await Task.sleep(for: .seconds(0.9))
                 withAnimation(.easeOut(duration: 0.8)) { showFullMsg = true }
+            } catch {
+                // Cancelled: the player skipped ahead or left
             }
-            isAnimating = false
+        }
+    }
+
+    /// Skips to the end of the sequence. The voice track keeps playing.
+    private func finishReveal() {
+        guard showReveal, !showFullMsg else { return }
+        revealTask?.cancel()
+        revealTask = nil
+        withAnimation(.easeOut(duration: 0.6)) {
+            treeProgress = 1
+            revealStep   = Civilization.all.count
+            showFullMsg  = true
         }
     }
 

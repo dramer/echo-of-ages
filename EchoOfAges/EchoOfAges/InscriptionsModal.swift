@@ -103,6 +103,7 @@ struct FieldInscriptionsModal: View {
                     )
                 }
             }
+            .fillSheet()
         }
     }
 }

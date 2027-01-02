@@ -15,13 +15,22 @@ struct TitleView: View {
     @State private var glowPulse = false
     @State private var showNameEntry = false
     @State private var showSettings = false
+    @State private var availableHeight: CGFloat = .infinity
+
+    /// Shrinks the text and diary picture on short iPhones, so that nothing is cut off
+    /// and the banner keeps a fair share of the height.
+    private var fit: CGFloat {
+        isPadDevice || availableHeight >= 770 ? 1 : max(0.7, availableHeight / 840)
+    }
 
     var body: some View {
         ZStack {
             background
 
-            // Settings gear — top-right corner
+            // Settings button — top-right corner on iPad. On iPhone the banner fills the top
+            // edge to edge, so the button sits at the bottom right, beside the footer.
             VStack {
+                if !isPadDevice { Spacer() }
                 HStack {
                     Spacer()
                     Button {
@@ -31,11 +40,12 @@ struct TitleView: View {
                               ? "speaker.wave.2.fill"
                               : "speaker.slash.fill")
                             .font(.system(size: 18))
-                            .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.55))
+                            .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(isPadDevice ? 0.55 : 0.85))
                             .padding(16)
                     }
+                    .accessibilityLabel("Settings")
                 }
-                Spacer()
+                if isPadDevice { Spacer() }
             }
 
             VStack(spacing: 0) {
@@ -46,7 +56,7 @@ struct TitleView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, -24)
+                    .padding(.horizontal, -8)  // Leaves a 16 pt margin at the screen edge
                     .shadow(color: Color.stoneDark.opacity(glowPulse ? 0.25 : 0.10),
                             radius: 12, x: 0, y: 4)
 
@@ -54,7 +64,9 @@ struct TitleView: View {
 
                 // Hieroglyph row
                 Text("𓂀 𓅓 𓈖 𓃭 𓇯 𓀭")
-                    .font(.system(size: 34))
+                    .font(.system(size: 34 * fit))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color(red: 0.22, green: 0.13, blue: 0.04).opacity(0.80))
                     .tracking(10)
 
@@ -63,15 +75,17 @@ struct TitleView: View {
                 // Text
                 VStack(spacing: 16) {
                     Text("An Ancient Hieroglyph Deduction Puzzle")
-                        .font(EgyptFont.bodyItalic(30))
+                        .font(EgyptFont.bodyItalic(30 * fit))
                         .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Text("\"In the beginning was the Word,\nand the Word was carved in stone.\"")
-                        .font(EgyptFont.bodyItalic(26))
+                        .font(EgyptFont.bodyItalic(26 * fit))
                         .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03).opacity(0.70))
                         .multilineTextAlignment(.center)
                         .lineSpacing(7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer()
@@ -88,9 +102,9 @@ struct TitleView: View {
                                 Image("diary")
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(height: 140)
+                                    .frame(height: 140 * fit)
                                 Text("Open the Journal")
-                                    .font(EgyptFont.bodyItalic(24))
+                                    .font(EgyptFont.bodyItalic(24 * fit))
                                     .foregroundStyle(Color(red: 0.22, green: 0.14, blue: 0.05).opacity(0.85))
                                     .multilineTextAlignment(.center)
                                     .lineLimit(2)
@@ -130,6 +144,7 @@ struct TitleView: View {
                                 .shadow(color: Color(red: 0.10, green: 0.45, blue: 0.18).opacity(0.5),
                                         radius: 8, x: 0, y: 4)
                         }
+                        .frame(maxWidth: 480)
                     }
                 } else {
                     // First launch — diary centered, Begin button below
@@ -142,9 +157,9 @@ struct TitleView: View {
                                 Image("diary")
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(height: 140)
+                                    .frame(height: 140 * fit)
                                 Text("Read the Field Diary")
-                                    .font(EgyptFont.bodyItalic(24))
+                                    .font(EgyptFont.bodyItalic(24 * fit))
                                     .foregroundStyle(Color(red: 0.22, green: 0.14, blue: 0.05).opacity(0.85))
                                     .multilineTextAlignment(.center)
                                     .lineLimit(2)
@@ -177,10 +192,11 @@ struct TitleView: View {
                                 .shadow(color: Color(red: 0.10, green: 0.45, blue: 0.18).opacity(0.5),
                                         radius: 8, x: 0, y: 4)
                         }
+                        .frame(maxWidth: 480)
                     }
                 }
 
-                Spacer(minLength: 18)
+                Spacer(minLength: isPadDevice ? 36 : 18)
 
                 // Footer
                 Text("𓅱 𓆑 𓏏 𓈖 𓊪")
@@ -192,15 +208,19 @@ struct TitleView: View {
             }
             .padding(.horizontal, 24)
         }
+        .frame(minHeight: 0, maxHeight: .infinity)   // The height on offer, even if the content is taller
+        .trackGlobalFrame { availableHeight = $0.height }
         .onAppear {
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                 glowPulse = true
             }
             if gameState.needsPlayerName {
                 showNameEntry = true
+            } else {
+                gameState.playIntroIfDue()
             }
         }
-        .sheet(isPresented: $showNameEntry) {
+        .sheet(isPresented: $showNameEntry, onDismiss: { gameState.playIntroIfDue() }) {
             NameEntryView()
                 .interactiveDismissDisabled(true)
         }
@@ -258,6 +278,7 @@ struct NameEntryView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var nameInput: String = ""
+    @FocusState private var isTyping: Bool
     @State private var glowPulse = false
 
     private var isValid: Bool {
@@ -280,13 +301,16 @@ struct NameEntryView: View {
             VStack(spacing: 0) {
                 Spacer()
 
-                VStack(spacing: 28) {
+                VStack(spacing: isTyping ? 14 : 28) {
                     // Icon
-                    Text("𓂀")
-                        .font(.system(size: 72))
-                        .foregroundStyle(Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.85))
-                        .shadow(color: Color.goldDark.opacity(glowPulse ? 0.40 : 0.10),
-                                radius: 14, x: 0, y: 0)
+                    // Hidden while typing: the keyboard leaves no room for it
+                    if !isTyping {
+                        Text("𓂀")
+                            .font(.system(size: 72))
+                            .foregroundStyle(Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.85))
+                            .shadow(color: Color.goldDark.opacity(glowPulse ? 0.40 : 0.10),
+                                    radius: 14, x: 0, y: 0)
+                    }
 
                     // Title
                     VStack(spacing: 8) {
@@ -295,12 +319,16 @@ struct NameEntryView: View {
                             .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                             .multilineTextAlignment(.center)
                             .tracking(1)
+                            .lineLimit(isTyping ? 1 : nil)
+                            .minimumScaleFactor(isTyping ? 0.5 : 1)
+                            .fixedSize(horizontal: false, vertical: true)
 
                         Text("Before the expedition begins,\nwhat shall we call you?")
                             .font(EgyptFont.bodyItalic(19))
                             .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.80))
                             .multilineTextAlignment(.center)
                             .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     // Name input
@@ -311,10 +339,13 @@ struct NameEntryView: View {
                             .tracking(3)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
-                        TextField("Dr. …", text: $nameInput)
+                        TextField("Dr. …", text: $nameInput,
+                                  prompt: Text("Dr. …")
+                                      .foregroundStyle(Color(red: 0.45, green: 0.34, blue: 0.18)))
                             .font(EgyptFont.titleBold(22))
                             .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                             .tint(Color.goldDark)
+                            .focused($isTyping)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.words)
                             .multilineTextAlignment(.leading)
@@ -342,16 +373,19 @@ struct NameEntryView: View {
                         Text("Begin the Expedition")
                             .font(EgyptFont.titleBold(20))
                             .tracking(1.5)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 16)
                             .foregroundStyle(isValid
                                 ? Color(red: 0.96, green: 0.88, blue: 0.68)
-                                : Color(red: 0.70, green: 0.60, blue: 0.45))
+                                : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.80))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 17)
                             .background(
                                 RoundedRectangle(cornerRadius: 13)
                                     .fill(isValid
                                         ? Color(red: 0.28, green: 0.17, blue: 0.05)
-                                        : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.45))
+                                        : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.15))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 13)
                                             .stroke(Color.goldDark.opacity(isValid
@@ -366,7 +400,8 @@ struct NameEntryView: View {
                     .disabled(!isValid)
                     .animation(.easeInOut(duration: 0.25), value: isValid)
                 }
-                .padding(32)
+                .padding(.horizontal, 32)
+                .padding(.vertical, isTyping ? 20 : 32)
                 .background(
                     RoundedRectangle(cornerRadius: 22)
                         .fill(Color(red: 0.97, green: 0.93, blue: 0.80).opacity(0.80))
@@ -382,11 +417,13 @@ struct NameEntryView: View {
                 Spacer()
 
                 // Decorative footer rune row
-                Text("𓅱 𓆑 𓏏 𓈖 𓊪")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.25))
-                    .tracking(10)
-                    .padding(.bottom, 28)
+                if !isTyping {
+                    Text("𓅱 𓆑 𓏏 𓈖 𓊪")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.25))
+                        .tracking(10)
+                        .padding(.bottom, 28)
+                }
             }
         }
         .onAppear {

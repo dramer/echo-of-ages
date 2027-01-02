@@ -18,21 +18,27 @@ struct CelticGameView: View {
     @State private var showFieldNotes = false
     @State private var showHelp        = false
     @State private var restoredDate: Date? = nil
-    @State private var _gridWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var screen: CGSize = UIScreen.main.bounds.size
 
     private var difficulty: CelticDifficulty { gameState.celticCurrentDifficulty }
     private var puzzle: CelticPuzzle?         { gameState.celticCurrentPuzzle }
 
     private var cellSize: CGFloat {
         guard let p = puzzle else { return 80 }
-        // 68 px for horizontal padding + row-sum column; max cell capped at 160
-        let available = min(_gridWidth - 68, 800.0)
-        return min(160, floor(available / CGFloat(p.cols)))
+        if isSideBySide { return PuzzleLayout.celticColumnCell(screen, columns: p.cols, rows: p.rows) }
+        return PuzzleLayout.celticCell(width: screen.width, columns: p.cols, margins: PuzzleLayout.celticMargins)
     }
 
-    /// Linear scale relative to iPhone 16 (390 pt wide), clamped 1–2.
+    private var isSideBySide: Bool { PuzzleLayout.isSideBySide(screen) }
+
+    /// Size of the sums around the stone.
+    private var gridScale: CGFloat {
+        PuzzleLayout.celticScale(width: isSideBySide ? PuzzleLayout.boardColumn(width: screen.width) : screen.width)
+    }
+
+    /// Size of the text and palette, which sit in their own narrower panel side by side.
     private var uiScale: CGFloat {
-        min(2.0, max(1.0, _gridWidth / 390.0))
+        isSideBySide ? PuzzleLayout.celticPanelScale(width: screen.width) : gridScale
     }
 
     var body: some View {
@@ -40,9 +46,7 @@ struct CelticGameView: View {
         ZStack {
             Color.celticForest.ignoresSafeArea()
 
-            let isPadLandscape = UIDevice.current.userInterfaceIdiom == .pad && geo.size.width > geo.size.height
-
-            if isPadLandscape {
+            if PuzzleLayout.isSideBySide(geo.size) {
                 VStack(spacing: 0) {
                     celticHeader
                     celticIPadLandscapeContent(geo: geo)
@@ -157,13 +161,14 @@ struct CelticGameView: View {
                 }
             }
         }
+        .onChange(of: geo.size, initial: true) { _, size in screen = size }
         } // end GeometryReader
     }
 
     // MARK: - iPad Landscape Layout
 
     private func celticIPadLandscapeContent(geo: GeometryProxy) -> some View {
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         return HStack(spacing: 0) {
             // Left: grid vertically centred
             VStack {
@@ -178,8 +183,6 @@ struct CelticGameView: View {
                 Spacer()
             }
             .frame(width: leftW)
-            .onAppear { _gridWidth = leftW }
-            .onChange(of: geo.size.width) { _, _ in _gridWidth = geo.size.width * 0.68 }
 
             Rectangle()
                 .fill(Color.celticGold.opacity(0.25))
@@ -231,8 +234,7 @@ struct CelticGameView: View {
 
             Spacer()
 
-            Text("ᚁ  Celtic")
-                .font(EgyptFont.titleBold(16))
+            (Text("ᚉ").font(.system(size: 22)) + Text("  Celtic").font(EgyptFont.titleBold(16)))
                 .foregroundStyle(Color.celticGold)
                 .tracking(1)
                 .lineLimit(1)
@@ -263,6 +265,7 @@ struct CelticGameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 
@@ -366,9 +369,9 @@ struct CelticGameView: View {
                     }
                     // Row sum
                     Text("\(p.rowSums[r])")
-                        .font(.system(size: 14 * uiScale, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 14 * gridScale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color.celticGold.opacity(0.85))
-                        .frame(width: 32 * uiScale, alignment: .leading)
+                        .frame(width: 32 * gridScale, alignment: .leading)
                         .padding(.leading, 6)
                 }
             }
@@ -377,11 +380,11 @@ struct CelticGameView: View {
             HStack(spacing: 3) {
                 ForEach(0..<p.cols, id: \.self) { c in
                     Text("\(p.colSums[c])")
-                        .font(.system(size: 14 * uiScale, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 14 * gridScale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color.celticGold.opacity(0.85))
                         .frame(width: cellSize, alignment: .center)
                 }
-                Spacer().frame(width: 38 * uiScale)   // align with row-sum column
+                Spacer().frame(width: 38 * gridScale)   // align with row-sum column
             }
             .padding(.top, 6)
         }
@@ -488,6 +491,8 @@ struct CelticGameView: View {
                     .foregroundStyle(isArmed ? Color.celticGold : Color.celticInk)
                 Text(glyph.treeName)
                     .font(.system(size: 10 * uiScale))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(isArmed ? Color.celticGold.opacity(0.8) : Color.celticInk.opacity(0.55))
             }
             .frame(maxWidth: .infinity)
@@ -545,7 +550,7 @@ struct CelticGameView: View {
                 StoneButton(title: "Decipher", icon: "checkmark.seal")
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, isSideBySide && uiScale < 2 ? 0 : 16)  // The smaller panel needs the width
     }
 
     // MARK: - Help Dialog
@@ -595,6 +600,7 @@ struct CelticGameView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(accent.opacity(0.55), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 
@@ -624,12 +630,12 @@ struct CelticGameView: View {
         let isLastLevel = gameState.celticCurrentLevelIndex == CelticDifficulty.all.count - 1
         let newCivs     = isLastLevel ? gameState.newlyUnlockedCivs(completingLevel5Of: .celtic) : []
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color.stoneDark, border: Color.celticGold.opacity(0.45)) {
             VStack(spacing: 20) {
-                Spacer(minLength: 20)
-
                 Text("ᚁ ᚂ ᚃ ᚄ ᚅ")
                     .font(.system(size: 48))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color.celticGold)
                     .shadow(color: Color.celticGold.opacity(0.55), radius: 14, x: 0, y: 0)
 
@@ -642,6 +648,7 @@ struct CelticGameView: View {
                         .font(EgyptFont.bodyItalic(17))
                         .foregroundStyle(Color.celticGold.opacity(0.75))
                 }
+                .multilineTextAlignment(.center)
 
                 WinnerScene(imageName: "celtic_final",
                             completedLevelIndex: gameState.celticCurrentLevelIndex)
@@ -723,61 +730,44 @@ struct CelticGameView: View {
                         .foregroundStyle(Color.celticParchment.opacity(0.35))
                         .italic()
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && gameState.allSixCivsComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.celticPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: {
-                            StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.celticPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: {
-                            StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.advanceCelticToNextLevel()
-                        } label: {
-                            StoneButton(title: "Next Stone", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: {
-                        StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 20)
             }
-            .padding(24)
+        } buttons: {
+            if isLastLevel && gameState.allSixCivsComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.celticPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: {
+                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.celticPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: {
+                    StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    HapticFeedback.tap()
+                    gameState.advanceCelticToNextLevel()
+                } label: {
+                    StoneButton(title: "Next Stone", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: {
+                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+            }
+            .buttonStyle(.plain)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.stoneDark)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.celticGold.opacity(0.45), lineWidth: 1.2)
-                )
-        )
-        .shadow(color: .black.opacity(0.55), radius: 22, x: 0, y: 8)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: UIScreen.main.bounds.height * 0.82)
     }
 }
 

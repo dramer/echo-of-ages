@@ -91,7 +91,7 @@ struct MayanWheelView: View {
                 if showComplete {
                     Color.black.opacity(0.55).ignoresSafeArea()
                         .transition(.opacity).zIndex(9)
-                    levelCompleteCard(maxHeight: geo.size.height * 0.88)
+                    levelCompleteCard
                         .transition(.scale(scale: 0.92).combined(with: .opacity))
                         .zIndex(10)
                 }
@@ -182,7 +182,7 @@ struct MayanWheelView: View {
 
     @ViewBuilder
     private func mainContent(geo: GeometryProxy) -> some View {
-        if geo.size.width > geo.size.height && UIDevice.current.userInterfaceIdiom == .pad {
+        if PuzzleLayout.isSideBySide(geo.size) {
             landscapeContent(geo)
         } else {
             portraitContent(geo)
@@ -205,7 +205,7 @@ struct MayanWheelView: View {
 
     private func landscapeContent(_ geo: GeometryProxy) -> some View {
         let cSize = wheelCanvasSize(geo: geo, isLandscape: true)
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         return HStack(alignment: .top, spacing: 0) {
             // Left column: wheel only, vertically centred
             wheelCanvas(cSize)
@@ -218,16 +218,13 @@ struct MayanWheelView: View {
                 .padding(.vertical, 16)
 
             // Right column: controls vertically centred
-            VStack {
-                Spacer()
-                VStack(spacing: 14) {
-                    levelHeader
-                    mayanWheelPaletteBox
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                Spacer()
+            VStack(spacing: 14) {
+                levelHeader
+                mayanWheelPaletteBox
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .centredOrScrolling()
         }
     }
 
@@ -248,12 +245,9 @@ struct MayanWheelView: View {
 
     private func wheelCanvasSize(geo: GeometryProxy, isLandscape: Bool) -> CGFloat {
         if isLandscape {
-            // Wheel takes 68% of width; must also fit within the available height
-            let leftColW = geo.size.width * 0.68 - 48
-            let availH   = geo.size.height - 36
-            return min(leftColW, availH, 600)
+            return PuzzleLayout.mayaColumnWheel(geo.size)
         } else {
-            return min(geo.size.width - 64, 640)
+            return PuzzleLayout.mayaTurningWheel(width: geo.size.width)
         }
     }
 
@@ -277,8 +271,7 @@ struct MayanWheelView: View {
 
             Spacer()
 
-            Text("🌿  Maya")
-                .font(EgyptFont.titleBold(16))
+            (Text("☽").font(.system(size: 20)) + Text("  Maya").font(EgyptFont.titleBold(16)))
                 .foregroundStyle(jadeColor)
                 .tracking(1)
                 .lineLimit(1)
@@ -310,6 +303,7 @@ struct MayanWheelView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 
@@ -848,14 +842,12 @@ struct MayanWheelView: View {
 
     // MARK: - Level Complete Card
 
-    private func levelCompleteCard(maxHeight: CGFloat) -> some View {
+    private var levelCompleteCard: some View {
         let isLastLevel = gameState.mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1
         let newCivs     = isLastLevel ? gameState.newlyUnlockedCivs(completingLevel5Of: .maya) : []
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color(red: 0.06, green: 0.12, blue: 0.08), border: jadeColor.opacity(0.5)) {
             VStack(spacing: 20) {
-                Spacer(minLength: 20)
-
                 Image(systemName: level.artifact)
                     .font(.system(size: 60))
                     .foregroundStyle(jadeColor)
@@ -870,6 +862,10 @@ struct MayanWheelView: View {
                         .font(EgyptFont.bodyItalic(17))
                         .foregroundStyle(Color.papyrus)
                 }
+                .multilineTextAlignment(.center)
+
+                WinnerScene(imageName: "maya_final",
+                            completedLevelIndex: gameState.mayanCurrentLevelIndex)
 
                 if messageRevealed {
                     Text(level.decodedMessage)
@@ -941,54 +937,39 @@ struct MayanWheelView: View {
                         .transition(.opacity)
                     }
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && gameState.allSixCivsComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.mayanPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: {
-                            StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                        }
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.mayanPendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: {
-                            StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
-                        }
-                    } else {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.advanceMayanToNextLevel()
-                        } label: {
-                            StoneButton(title: "Next Tablet", icon: "arrow.right", style: .gold)
-                        }
-                    }
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: {
-                        StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                    }
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 20)
             }
-            .padding(24)
+        } buttons: {
+            if isLastLevel && gameState.allSixCivsComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.mayanPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: {
+                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                }
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.mayanPendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: {
+                    StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
+                }
+            } else {
+                Button {
+                    HapticFeedback.tap()
+                    gameState.advanceMayanToNextLevel()
+                } label: {
+                    StoneButton(title: "Next Tablet", icon: "arrow.right", style: .gold)
+                }
+            }
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: {
+                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+            }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(red: 0.06, green: 0.12, blue: 0.08))
-                .overlay(RoundedRectangle(cornerRadius: 20)
-                    .stroke(jadeColor.opacity(0.5), lineWidth: 1.2))
-        )
-        .shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 8)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: maxHeight)
     }
 
     // MARK: - Help Dialog
@@ -996,7 +977,7 @@ struct MayanWheelView: View {
     private var mayanWheelHelpDialog: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("🌿  How to Play")
+                Text("☽  How to Play")
                     .font(EgyptFont.titleBold(20))
                     .foregroundStyle(jadeColor)
                 Spacer()
@@ -1034,6 +1015,7 @@ struct MayanWheelView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(jadeColor.opacity(0.45), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 

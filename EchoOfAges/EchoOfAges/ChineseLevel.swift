@@ -219,11 +219,11 @@ extension ChineseBoxLevel {
         id: 1,
         title: "The Turning Pieces",
         subtitle: "One shape, two facings",
-        lore: "The master sets a long plank above the tray and two hook-pieces beside it. They are the same hook — one faces dawn, one faces dusk. Only by turning do they reveal their place.",
+        lore: "The master sets a long plank above the tray and two hook-pieces beside it. They are the same hook — one faces dawn, one faces dusk. Only by turning do they reveal their place. Two of the pieces carry a mark from another land. In the finished tray, those two marks sit side by side.",
         inscriptions: [
             "Study what the long strip leaves behind. It spans the top row entirely — whatever it covers is settled. What remains below shapes the two hook-pieces, which are identical in form but cannot face the same direction. Find what the strip cannot touch, and the hooks place themselves.",
             "Two hooks, one shape — yet they cannot face the same direction.",
-            "Turn the hook until the corner it seeks becomes clear."
+            "Strip and hook each carry a foreign mark. The tray is only right when the two marks touch, so turn and swap the pieces until they do."
         ],
         rows: 3, cols: 4,
         pieces: [
@@ -232,11 +232,11 @@ extension ChineseBoxLevel {
                             colorHex: "B5813A",
                             baseCells: [(0,0),(0,1),(0,2),(0,3)],
                             gateMarkCellIndex: 2, gateMarkSymbol: "ᚅ"),
-            // Gate mark: baseCells[0]=(0,0) → rot1[0]=(0,2) → board(1,2). Maya ᛚ carved here.
+            // Gate mark: baseCells[0]=(0,0) → rot1[0]=(0,2) → board(1,2). Maya ≋ carved here.
             ChineseBoxPiece(id: "B", name: "鉤", meaning: "Hook",
                             colorHex: "9A6B2E",
                             baseCells: [(0,0),(1,0),(2,0),(2,1)],
-                            gateMarkCellIndex: 0, gateMarkSymbol: "ᛚ"),
+                            gateMarkCellIndex: 0, gateMarkSymbol: "≋"),
             // No gate mark on piece C.
             ChineseBoxPiece(id: "C", name: "鉤", meaning: "Hook",
                             colorHex: "C4924A",
@@ -287,7 +287,7 @@ extension ChineseBoxLevel {
         id: 2,
         title: "The Four Shapes",
         subtitle: "No two pieces alike",
-        lore: "Four distinct pieces of wood rest beside the tray. Each has a different name, a different length, a different turning. The tray accepts all four — but only in one arrangement.",
+        lore: "Four distinct pieces of wood rest beside the tray. Each has a different name, a different length, a different turning. The tray accepts all four — but only when each is turned the right way.",
         inscriptions: [
             "One shape claims the top row completely. Below it, the nail-piece descends from the right, the hook sweeps the second row, and the short strip fills the final gap. Let each piece find its own fixed corner before placing the next.",
             "The hook sweeps the second row. The small strip fills what remains.",
@@ -321,7 +321,7 @@ extension ChineseBoxLevel {
         decodedMessage: "Four shapes, one harmony. Difference does not prevent unity — it enables it.",
         artifactSymbol: "square.grid.2x2",
         journalTitle: "The Mixed Tray",
-        journalBody: "A craftsman's teaching tray from the Warring States period. Four different pieces of wood — cedar, elm, pine, and oak — each a different size. The note accompanying them: 'Unlike things may still complete one another.'"
+        journalBody: "A craftsman's teaching tray, in the style of the Warring States period. Four different pieces of wood — cedar, elm, pine, and oak — each a different size. The note accompanying them: 'Unlike things may still complete one another.'"
     )
 
     // ── LEVEL 3 ─────────────────────────────────────────────────────────────
@@ -385,7 +385,7 @@ extension ChineseBoxLevel {
         decodedMessage: "What points in all directions loses nothing and gains everything. The four nails hold the box together from within.",
         artifactSymbol: "arrow.up.arrow.down.circle",
         journalTitle: "The Scholar's Lock",
-        journalBody: "A puzzle box from the Song dynasty. Four identical pieces of hardwood — the challenge is not identifying the shapes, but discovering which direction each one must face."
+        journalBody: "A puzzle box, in the style of the Song dynasty. Four identical pieces of hardwood — the challenge is not identifying the shapes, but discovering which direction each one must face."
     )
 
     // ── LEVEL 4 ─────────────────────────────────────────────────────────────
@@ -466,7 +466,7 @@ extension ChineseBoxLevel {
         decodedMessage: "Five pieces, five woods, five dynasties — yet the tray holds them all. What is different may still be complete.",
         artifactSymbol: "puzzlepiece.fill",
         journalTitle: "The Five-Piece Tray",
-        journalBody: "Recovered from a Tang dynasty chest: five puzzle pieces, each a different wood — pine, cedar, elm, oak, and sandalwood. The lid inscription reads: 'Only together do they remember the shape of the tree.'"
+        journalBody: "Wrapped with the other trays, in the style of a Tang dynasty chest: five puzzle pieces, each a different wood — pine, cedar, elm, oak, and sandalwood. The lid inscription reads: 'Only together do they remember the shape of the tree.'"
     )
 
     // ── LEVEL 5 ─────────────────────────────────────────────────────────────
@@ -556,6 +556,6 @@ extension ChineseBoxLevel {
         decodedMessage: "The Tao that can be named is not the eternal Tao. Yet here, in wood and silence, you have touched its shape.",
         artifactSymbol: "seal.fill",
         journalTitle: "The Master's Final Tray",
-        journalBody: "Found locked in a sealed chamber beneath the workshop. Six pieces of the darkest hardwood, worn smooth by decades of handling. The inscription on the tray's underside: 'Thirty years I sought this arrangement. Now it is yours to find in an afternoon — or a lifetime.'"
+        journalBody: "The last of the Chinese trays, wrapped and sealed apart from the others. Six pieces of the darkest hardwood, worn smooth by decades of handling. The inscription on the tray's underside: 'Thirty years I sought this arrangement. Now it is yours to find in an afternoon — or a lifetime.'"
     )
 }

@@ -92,11 +92,11 @@ enum HapticFeedback {
 
 // MARK: - Toggle Style
 
-struct GreenRedToggleStyle: ToggleStyle {
+struct GreenToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isOn = configuration.isOn
         RoundedRectangle(cornerRadius: 16)
-            .fill(isOn ? Color(red: 0.18, green: 0.60, blue: 0.22) : Color(red: 0.75, green: 0.15, blue: 0.12))
+            .fill(isOn ? Color(red: 0.18, green: 0.60, blue: 0.22) : Color(red: 0.58, green: 0.53, blue: 0.45))
             .frame(width: 56, height: 32)
             .overlay(
                 Circle()
@@ -147,6 +147,126 @@ struct ToastView: View {
     }
 }
 
+// MARK: - Layout Helpers
+
+extension View {
+    /// Reports this view's frame on screen now and whenever it moves, so a frame read
+    /// during a screen transition is corrected once the view settles.
+    func trackGlobalFrame(_ update: @escaping (CGRect) -> Void) -> some View {
+        background(GeometryReader { g in
+            let frame = g.frame(in: .global)
+            Color.clear
+                .onAppear { update(frame) }
+                .onChange(of: frame) { _, new in update(new) }
+        })
+    }
+
+    /// Centres a panel in the height it is given, and lets it scroll if it is taller.
+    func centredOrScrolling() -> some View {
+        ViewThatFits(in: .vertical) {
+            self
+            ScrollView { self }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    /// Makes a sheet's content use the full sheet. On iPad the bottom safe area is dropped
+    /// too, so the Done bar sits on the bottom edge rather than floating above it.
+    func fillSheet() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(.all, edges: isPadDevice ? .bottom : [])
+    }
+
+    /// Keeps a row of buttons in view at the bottom of a scrolling page on iPad.
+    /// On iPhone nothing is added and the page shows its own buttons.
+    func pinnedButtonsOnPad<Buttons: View>(maxWidth: CGFloat,
+                                           @ViewBuilder _ buttons: () -> Buttons) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isPadDevice {
+                HStack(spacing: 14) { buttons() }
+                    .frame(maxWidth: maxWidth)
+                    .padding(.horizontal, 32)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.stoneDark.ignoresSafeArea(edges: .bottom))
+            }
+        }
+    }
+}
+
+@MainActor var isPadDevice: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+// MARK: - Completion Card
+
+/// The card shown when a puzzle is solved. It is only as tall as its content, and the
+/// buttons sit below the scrolling part so they are always in view.
+struct CompletionCard<Content: View, Buttons: View>: View {
+    let fill: Color
+    let border: Color
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let buttons: () -> Buttons
+
+    @State private var contentFrame: CGRect = .zero
+    @State private var visibleHeight: CGFloat = 0
+
+    /// More than the blank margin is still below the visible part.
+    private var hasMoreBelow: Bool { visibleHeight > 0 && contentFrame.maxY - visibleHeight > 24 }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                content()
+                    .padding(24)
+                    .frame(maxWidth: .infinity)
+                    .background(GeometryReader { g in
+                        let frame = g.frame(in: .named("completionCard"))
+                        Color.clear
+                            .onAppear { contentFrame = frame }
+                            .onChange(of: frame) { _, new in contentFrame = new }
+                    })
+            }
+            .coordinateSpace(name: "completionCard")
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: contentFrame.height > 0 ? contentFrame.height : .infinity)
+            .background(GeometryReader { g in
+                let height = g.size.height
+                Color.clear
+                    .onAppear { visibleHeight = height }
+                    .onChange(of: height) { _, new in visibleHeight = new }
+            })
+            .overlay(alignment: .bottom) {
+                if hasMoreBelow {
+                    LinearGradient(colors: [fill.opacity(0), fill], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 56)
+                        .overlay(alignment: .bottom) {
+                            Image(systemName: "chevron.compact.down")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(Color.papyrus)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+
+            VStack(spacing: 10) { buttons() }
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+        }
+        .frame(maxWidth: 620)
+        .background(
+            RoundedRectangle(cornerRadius: 20)
+                .fill(fill)
+                .overlay(RoundedRectangle(cornerRadius: 20)
+                    .stroke(border, lineWidth: 1.2))
+        )
+        .shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 8)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
+    }
+}
+
 // MARK: - Acrostic Underline Helper
 
 /// Returns an AttributedString with every occurrence of `letter` (case-insensitive)
@@ -181,6 +301,8 @@ struct StoneButton: View {
                 .font(.system(size: 15, weight: .semibold))
             Text(title)
                 .font(EgyptFont.title(15))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .foregroundColor(style == .gold ? .stoneDark : .goldMid)
         .padding(.vertical, 13)

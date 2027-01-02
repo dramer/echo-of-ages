@@ -21,8 +21,12 @@
 //   • Blocked cells change grid topology — standard patterns fail
 //   • Fewer waypoints on harder levels force deduction over guidance
 //
+// PathGenerator draws a new route on every visit. Only the grid size and the blocked cells stay
+// the same, so text here must never describe where a route starts, turns or ends. The first
+// inscription of each level starts with that level's acrostic letter (R-O-O-T-S).
+//
 // Level progression:
-//   L1  4×4   0 blocked   3 waypoints   Odin's Spiral        — clockwise outer spiral
+//   L1  4×4   0 blocked   3 waypoints   Odin's Road          — open grid, every stone once
 //   L2  4×4   1 blocked   3 waypoints   The Fjord Route      — cracked stone near inlet
 //   L3  5×5   2 blocked   3 waypoints   The Cracked Stone    — opposite corners blocked
 //   L4  5×5   3 blocked   2 waypoints   The Broken Altar     — 3 obstacles, start+end only
@@ -85,6 +89,12 @@ enum PassThroughType: Equatable {
         if pair == Set([GridPosition(row: r+1, col: c), GridPosition(row: r, col: c+1)]) { return .bendSE }
         if pair == Set([GridPosition(row: r+1, col: c), GridPosition(row: r, col: c-1)]) { return .bendSW }
         return .straightH // fallback
+    }
+
+    /// How `path` passes through its cell at `index`. Nil at either end, where there is no through-route.
+    static func along(_ path: [GridPosition], at index: Int) -> PassThroughType? {
+        guard index > 0, index < path.count - 1 else { return nil }
+        return from(prev: path[index - 1], at: path[index], next: path[index + 1])
     }
 }
 
@@ -218,7 +228,7 @@ extension PathLevel {
     static let allLevels: [PathLevel] = [level1, level2, level3, level4, level5]
 
     // ─────────────────────────────────────────────────
-    // LEVEL 1 · 4×4 · "Odin's Spiral"
+    // LEVEL 1 · 4×4 · "Odin's Road"
     //
     // Grid (no blocked cells):
     //   [W1][ ][ ][ ]
@@ -246,13 +256,13 @@ extension PathLevel {
     static let level1 = PathLevel(
         id: 1,
         civilization: .norse,
-        title: "Odin's Spiral",
+        title: "Odin's Road",
         subtitle: "The Allfather's Pattern",
-        lore: "Before the worlds were named, Odin carved his knowledge into the first runestone in the shape of a spiral — not left to right, but outward first, then inward. The path walks the full outer ring before threading toward the centre. The first move is east. The centre is reached last.",
+        lore: "Before the worlds were named, Odin wandered all of them. He carved what he learned into the first runestone: a road that touches every stone once and never crosses itself. Three runes mark the way — where it starts, one place it must pass, and where it ends.",
         inscriptions: [
-            "The path begins in the top-left corner, where ᚠ Fehu marks the threshold of wealth and beginning. Walk east first — the outer ring runs clockwise. Do not turn south until you have reached the far edge.",
-            "ᚱ Raidho — the rune of roads — marks a point on the bottom edge. The outer ring must be fully walked before the inner path opens. The journey is not straight.",
-            "ᛟ Othala, home, rests in the interior — not at a corner but inside the ring. All outer paths lead here only when the ring has been completed. The centre is always reached last."
+            "Runes mark the way: one where the road begins, one it must pass, one where it ends. Everything between them is yours to find.",
+            "Walk every stone, and walk each only once. A road that reaches its last rune too early has left something behind.",
+            "Mind the corners. A corner has only two neighbors, so unless the road begins or ends there, it must go in by one and out by the other."
         ],
         rows: 4, cols: 4,
         solution: [
@@ -275,10 +285,10 @@ extension PathLevel {
         journalEntry: JournalEntry(
             id: 6,
             title: "The First Runestone",
-            body: "The spiral is Odin's signature — not inward from the start, but outward first. Walk the full outer ring before the centre becomes reachable. I made the mistake of cutting inward too early. The stone taught me: complete the ring before you thread the interior.",
+            body: "The Allfather's signature is not a shape but a habit: leave nothing unvisited. I made the mistake of hurrying toward the last rune. The stone taught me to look first at what I would be leaving behind.",
             artifact: "ᚠ"
         ),
-        decodedMessage: "The spiral is not decoration. It is instruction. You cannot reach the centre of anything without first walking its full edge. All the way around. Every stone. Only then does the interior open — and only from the one direction that remains."
+        decodedMessage: "The road is not decoration. It is instruction. You cannot reach the end of anything without first walking all of it. Every stone. Only then does the last one open — and only from the one direction that remains."
     )
 
     // ─────────────────────────────────────────────────
@@ -313,12 +323,12 @@ extension PathLevel {
         civilization: .norse,
         title: "The Fjord Route",
         subtitle: "The Cracked Stone Blocks the Inlet",
-        lore: "A fjord demands that you enter its narrow throat before you may reach its far end. One stone near the inlet is cracked and impassable — it cuts the obvious path across the top. The navigator who tries to sweep east first will find the left column stranded. The route begins one step in from the corner.",
+        lore: "A fjord demands that you enter its narrow throat before you may reach its far end. One stone near the inlet is cracked and impassable, and it cuts the obvious way across. The navigator who sweeps straight past it will find the corner behind it stranded.",
         inscriptions: [
-            "One stone near the top-left is cracked and impassable. The inlet is still navigable — but the path cannot cross it directly. ᚠ Fehu opens the route one step east of the corner. The first move is west — back toward the corner — before the path descends.",
-            "The cracked stone divides the row. What looks like a simple east-west crossing is now impossible without first doubling back. Descend the full left column before you attempt to cross.",
-            "ᚾ Naudiz — necessity — marks the crossing point in the centre. You reach it from the left, not from above. The path climbs back up the right side of the grid from here.",
-            "ᛟ Othala closes the route at the bottom of the right-centre. All four sides of the fjord have been touched by the time you arrive."
+            "One stone near the top-left is cracked and impassable. The corner behind it can still be reached, but only along the edge — in from one side and out by the other.",
+            "The cracked stone narrows the water around it. Visit those tight places when you pass them. If you sail by, there may be no way back.",
+            "The middle rune must be crossed after the first and before the last. Before each turn, count what you would leave behind on either side of it.",
+            "All four sides of the fjord will have been touched by the time you arrive at the last rune."
         ],
         rows: 4, cols: 4,
         solution: [
@@ -341,10 +351,10 @@ extension PathLevel {
         journalEntry: JournalEntry(
             id: 7,
             title: "The Navigator's Fjord Tablet",
-            body: "Viking navigators carved route maps into stone — not as straight lines but as exact sequences. This tablet shows a fjord crossing where a cracked stone near the inlet forces a non-obvious start. I tried sweeping east first. It left the left column stranded every time. The route begins one step east of the corner — not at it.",
+            body: "Viking navigators carved route maps into stone — not as straight lines but as exact sequences. This tablet shows a fjord crossing where a cracked stone near the inlet spoils every obvious route. I tried sweeping straight across first. It left the corner stranded every time.",
             artifact: "ᚱ"
         ),
-        decodedMessage: "The fjord demands that you trust the narrow passage. When one stone is cracked, the whole approach must change. Those who swept east from the corner always ran aground. The route begins by doubling back — one step west, into what looks like retreat. Then the column opens."
+        decodedMessage: "The fjord demands that you trust the narrow passage. When one stone is cracked, the whole approach must change. Those who took the widest water always ran aground. Sometimes the route begins with what looks like retreat. Then the channel opens."
     )
 
     // ─────────────────────────────────────────────────
@@ -381,12 +391,12 @@ extension PathLevel {
         civilization: .norse,
         title: "The Cracked Stone",
         subtitle: "Two Corners Lost to Frost",
-        lore: "Permafrost had claimed both corners of this runestone — the top-left and bottom-right, each shattered beyond use. The inscription survived between them. The rune-carver had built the path to begin and end near the damage, not despite it. Both corners were anticipated long before the frost arrived.",
+        lore: "Permafrost had claimed both corners of this runestone — the top-left and bottom-right, each shattered beyond use. The inscription survived between them. The rune-carver had planned the path around the damage, as though both corners were known to be lost long before the frost arrived.",
         inscriptions: [
-            "Two corner stones are gone — one at the top-left, one at the bottom-right. The path cannot begin at either corner. ᛁ Isa marks the cold's origin, one step from the shattered top-left stone. The route sweeps the top row first, then descends the far side.",
-            "After sweeping the top, descend the right column and cross the bottom. The left side must be approached from below — the column runs all the way up before you can enter the interior.",
-            "ᛏ Tiwaz — justice, sacrifice — marks a point on the descent. The path passes through a carved stone whose direction is inscribed upon it. The carving tells you which way the path must bend.",
-            "ᛟ Othala closes the path in the interior. Three rune waypoints and one carved directional stone are visible — the rest must be deduced."
+            "Only the corners are gone — one at the top-left, one at the bottom-right. The stones beside them have lost a neighbor each, so they have fewer ways in and out. Look at those first.",
+            "Two corners remain whole. Unless the road begins or ends in one, it must enter by one side and leave by the other.",
+            "Look for the carved stone that bears a line instead of a rune. The path must pass through it the way the line runs: straight where it is straight, turning where it bends.",
+            "Three runes and one carved line are visible. The runes must be met in order; the carved stone may be crossed at any point. The rest must be deduced."
         ],
         rows: 5, cols: 5,
         solution: [
@@ -413,10 +423,10 @@ extension PathLevel {
         journalEntry: JournalEntry(
             id: 8,
             title: "The Two-Corner Stone",
-            body: "Both ends of this runestone were shattered — not by accident but, I now believe, by design. The inscription begins one step from where a corner would have been and ends in the interior. I spent two days trying to start at (0,0). It does not exist. The path starts at (0,1). Once I accepted that, the descent made sense.",
+            body: "Both ends of this runestone were shattered — not by accident but, I now believe, by design. I spent two days treating the missing corners as damage. Once I accepted them as part of the route, every stone beside them made sense.",
             artifact: "ᛁ"
         ),
-        decodedMessage: "The frost breaks what stands at the edge. The corners are always first to go. But the path was never meant to begin or end there. It begins one step in — where the stone still holds — and ends in the interior, where the cold never reached. The design anticipated the damage."
+        decodedMessage: "The frost breaks what stands at the edge. The corners are always first to go. But the path was never meant to go there. It keeps to where the stone still holds. The design anticipated the damage."
     )
 
     // ─────────────────────────────────────────────────
@@ -453,12 +463,12 @@ extension PathLevel {
         civilization: .norse,
         title: "The Broken Altar",
         subtitle: "Three Stones Missing, No Landmarks",
-        lore: "The altar at Gamla Uppsala had been damaged three times over the centuries — one corner taken, one interior stone cracked through, one far corner collapsed. What remained was a 5×5 tablet with three gaps. No rune was carved to mark the route except at the very beginning and the very end. The path between them had to be held in the mind.",
+        lore: "This tablet copies an altar at Gamla Uppsala that was damaged three times over the centuries — one corner taken, one interior stone cracked through, one far corner collapsed. The copy keeps all three gaps. No rune was carved to mark the route except at the very beginning and the very end.",
         inscriptions: [
-            "Three stones are gone — one top-left corner, one in the interior, one bottom-right corner. Only two runes mark this altar: ᚲ Kenaz at the start, ᚷ Gebo at the end. Two carved stones mark the direction the path must bend as it passes through them.",
+            "Three stones are gone — one top-left corner, one in the interior, one bottom-right corner. Only two runes mark this altar: one where the path begins, one where it ends. Two carved stones show how the path must run as it passes through them.",
             "Carved directional stones show a line — straight or bent — indicating how the path must thread through that cell. The path must enter and exit in the directions the carving shows.",
-            "ᚷ Gebo — the gift — marks the end. It lies in the right side of the grid. The route to it winds through both directional constraints before arriving.",
-            "Two runes. Two carved stones. The twenty-two steps between them belong to the solver."
+            "Each carved line settles three stones at once: the one it is cut into, and the two it points to. Sketch those pieces first, then join them.",
+            "Two runes. Two carved stones. Twenty-two stones to walk. The order belongs to the solver."
         ],
         rows: 5, cols: 5,
         solution: [
@@ -486,10 +496,10 @@ extension PathLevel {
         journalEntry: JournalEntry(
             id: 9,
             title: "The Three-Gap Altar",
-            body: "Gamla Uppsala. Three gaps, two runes. I spent most of a day convinced there was a third landmark somewhere I had missed. There isn't. The start and end are all you get. The path between them requires holding the full 22-cell route in your head — no markers, no shortcuts. I found it on my ninth attempt.",
+            body: "The altar of Gamla Uppsala, copied stone for stone. Three gaps, two runes. I spent most of a day convinced there was a third landmark somewhere I had missed. There isn't. The start, the end and two carved lines are all you get. I found the path on my ninth attempt.",
             artifact: "ᛟ"
         ),
-        decodedMessage: "When the altar is broken in three places, you cannot lean on landmarks. You must carry the path. Start at the torch. End at the gift. The twenty-two steps between are yours to reason out alone — no rune marks the way, no sign points the direction. Only the shape of what remains."
+        decodedMessage: "When the altar is broken in three places, you cannot lean on landmarks. You must carry the path. Begin at one rune. End at the other. The stones between are yours to reason out alone. Only the shape of what remains will help you."
     )
 
     // ─────────────────────────────────────────────────
@@ -534,8 +544,8 @@ extension PathLevel {
         subtitle: "The World Serpent Coils Three Times",
         lore: "Jormungandr — the Midgard Serpent — lies coiled beneath the sea, its back breaking the surface in three places. Three stones on this 6×6 tablet are sealed by its body — one near the top-left, one severing the right edge, one cutting the interior. The only route is the one that honours each coil: curving around it, not through it.",
         inscriptions: [
-            "Three stones are sealed by the serpent's coils. Only two runes mark the path: ᛟ Othala at the start, ᚠ Fehu at the end. Three carved directional stones mark required bends along the route — the path must thread through each one in the indicated direction.",
-            "The serpent's first coil sits near the top-left — forcing the path to begin one step from the corner and sweep upward before descending.",
+            "Serpent's coils seal three stones here. Only two runes mark the path: one at the start, one at the end. Three carved stones mark the way the route must run — the path must thread through each one in the direction shown.",
+            "One coil lies near the top-left corner, one cuts into the right edge, one rises in the interior. Each makes a narrow place beside it. Settle the narrow places before the open water.",
             "Carved directional stones show a line — straight or bent — cut into the face of the runestone. Your path must approach and exit each carved stone in exactly the direction shown.",
             "Thirty-three stones. Two runes. Three carved direction markers. The serpent leaves no further guidance."
         ],
@@ -572,7 +582,7 @@ extension PathLevel {
         journalEntry: JournalEntry(
             id: 10,
             title: "The Jormungandr Inscription",
-            body: "The final tablet was the largest. Six columns, six rows, three blocked stones, two runes. I spent four days on it. The mistake I kept making was treating the right side as a single corridor — it isn't. The mid-edge block cuts it in two. The bottom must be threaded as two separate zigzags that join at the floor. I found the path on my twelfth attempt.",
+            body: "The final tablet was the largest. Six columns, six rows, three blocked stones, two runes. I spent four days on it. The mistake I kept making was treating the right side as a single corridor. It isn't: the coil at the edge cuts it in two. I found the path on my twelfth attempt.",
             artifact: "ᚾ"
         ),
         decodedMessage: "Jormungandr does not coil to be cruel. It coils to teach you where the path actually goes. Three obstacles, three redirections. None of them are punishments. Each one tells you: not here — somewhere else first. The serpent holds the world together precisely because it cannot be crossed. You must go around. Every time."

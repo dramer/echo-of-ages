@@ -33,7 +33,7 @@ struct ChineseGameView: View {
     // Drag-to-place state
     @State private var draggedPieceId: String?           = nil
     @State private var ghostAnchor: (row: Int, col: Int)? = nil
-    @State private var cellGridOrigin: CGPoint            = .zero
+    @State private var cellGridFrame: CGRect              = .zero
 
     // Gate mark reveal glow — briefly highlights the two adjacent marked cells on L1 solve
     @State private var glowGateCells: Bool = false
@@ -47,16 +47,12 @@ struct ChineseGameView: View {
     private var cellBorder: Color { (Color(hex: "5C3520") ?? Color(red: 0.36, green: 0.21, blue: 0.13)).opacity(0.50) }
     private var warmGold:   Color { Color.goldDark }
     private var vermillion: Color { Color(red: 0.78, green: 0.16, blue: 0.09) }
-    private var inkGrey:    Color { Color.stoneLight }
 
     // MARK: - Body
 
     // Cell size computed from available width — avoids GeometryReader height estimation bugs.
-    private var computedCellSize: CGFloat { computedCellSize(forWidth: UIScreen.main.bounds.width) }
-
     private func computedCellSize(forWidth w: CGFloat) -> CGFloat {
-        let available = min(w - 36, 560.0)
-        return max(44, available / CGFloat(level.cols))
+        PuzzleLayout.chineseCell(width: w, columns: level.cols)
     }
 
     var body: some View {
@@ -64,9 +60,9 @@ struct ChineseGameView: View {
         ZStack {
             Color.papyrus.ignoresSafeArea()
 
-            let isPadLandscape = UIDevice.current.userInterfaceIdiom == .pad && geo.size.width > geo.size.height
+            let isSideBySide = PuzzleLayout.isSideBySide(geo.size)
 
-            if isPadLandscape {
+            if isSideBySide {
                 chineseIPadLandscapeBody(geo: geo)
             } else {
             VStack(spacing: 0) {
@@ -75,7 +71,7 @@ struct ChineseGameView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         levelHeader
-                        boardSection(cellSize: computedCellSize)
+                        boardSection(cellSize: computedCellSize(forWidth: geo.size.width))
                         inscriptionsSection
                     }
                     .padding(.horizontal, 18)
@@ -204,7 +200,7 @@ struct ChineseGameView: View {
 
     @ViewBuilder
     private func chineseIPadLandscapeBody(geo: GeometryProxy) -> some View {
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         let cs = computedCellSize(forWidth: leftW - 36)
 
         VStack(spacing: 0) {
@@ -227,26 +223,28 @@ struct ChineseGameView: View {
 
                 // Right: header, palette, actions, inscriptions — centred
                 // Palette + actions stay outside any ScrollView to preserve drag gestures
-                VStack {
-                    Spacer()
-                    VStack(spacing: 14) {
+                VStack(spacing: 14) {
+                    // Only the story text may scroll on a short screen
+                    ViewThatFits(in: .vertical) {
                         levelHeader
-                        VStack(spacing: 12) {
-                            piecesPalette
-                            actionRow
-                        }
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.stoneMid.opacity(0.20))
-                                .overlay(RoundedRectangle(cornerRadius: 12)
-                                    .stroke(vermillion.opacity(0.30), lineWidth: 1))
-                        )
-                        inscriptionsSection
+                        ScrollView { levelHeader }
                     }
-                    .padding(.horizontal, 16)
-                    Spacer()
+                    VStack(spacing: 12) {
+                        piecesPalette
+                        actionRow
+                    }
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.stoneMid.opacity(0.20))
+                            .overlay(RoundedRectangle(cornerRadius: 12)
+                                .stroke(vermillion.opacity(0.30), lineWidth: 1))
+                    )
+                    inscriptionsSection
                 }
+                .padding(.horizontal, 16)
+                .frame(maxHeight: .infinity)
+                .frame(width: geo.size.width - leftW - 1)
             }
         }
     }
@@ -303,6 +301,7 @@ struct ChineseGameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 
@@ -320,6 +319,7 @@ struct ChineseGameView: View {
                 .font(EgyptFont.body(13))
                 .foregroundStyle(Color.stoneDark.opacity(0.75))
                 .lineSpacing(3)
+                .minimumScaleFactor(0.85)  // Short iPads in landscape
                 .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -360,17 +360,7 @@ struct ChineseGameView: View {
                         }
                     }
                 }
-                .background(
-                    GeometryReader { geo in
-                        Color.clear
-                            .onAppear {
-                                cellGridOrigin = geo.frame(in: .global).origin
-                            }
-                            .onChange(of: geo.frame(in: .global).origin) { _, newOrigin in
-                                cellGridOrigin = newOrigin
-                            }
-                    }
-                )
+                .trackGlobalFrame { cellGridFrame = $0 }
                 .padding(8)
             }
             .frame(maxWidth: .infinity, alignment: .center)
@@ -391,92 +381,13 @@ struct ChineseGameView: View {
         ZStack {
             if let pieceId = occupantId,
                let piece = level.pieces.first(where: { $0.id == pieceId }) {
-                // Occupied cell — piece color
-                let placement = gameState.chinesePlacedPieces[pieceId]
-                let gateMark  = placement.flatMap { piece.gateMarkBoardCell(at: $0) }
-                let isMarkCell = gateMark.map { $0.row == row && $0.col == col } ?? false
-                let glowing   = isMarkCell && glowGateCells
-                let markError = isMarkCell && gameState.chineseGateMarkError
-
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(markError
-                          ? Color.red.opacity(0.55)
-                          : Color(hex: piece.colorHex) ?? warmGold)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(markError
-                                    ? Color.red.opacity(0.85)
-                                    : Color.black.opacity(0.20),
-                                    lineWidth: markError ? 1.5 : 0.5)
-                    )
-                    .shadow(color: glowing
-                            ? Color.white.opacity(0.90)
-                            : (markError ? Color.red.opacity(0.60) : Color.black.opacity(0.25)),
-                            radius: glowing ? 10 : (markError ? 8 : 2), x: 0, y: 1)
-                    .padding(1)
-                    .animation(.easeInOut(duration: 0.25), value: markError)
-
-                if isMarkCell, let symbol = gateMark?.symbol {
-                    // Gate mark carved into the wood — larger than piece name
-                    Text(symbol)
-                        .font(.system(size: cs * 0.46))
-                        .foregroundStyle(markError
-                                         ? Color.white.opacity(0.95)
-                                         : Color.black.opacity(glowing ? 0.90 : 0.55))
-                        .shadow(color: glowing ? Color.white.opacity(0.80) : .clear,
-                                radius: 6, x: 0, y: 0)
-                } else {
-                    // Piece name character (small, centered)
-                    Text(piece.name)
-                        .font(.system(size: cs * 0.28, weight: .semibold))
-                        .foregroundStyle(Color.black.opacity(0.35))
-                }
+                occupiedCell(piece: piece, row: row, col: col, cellSize: cs)
             } else {
-                // Empty cell — also highlight red on verify error
-                let emptyIsError = isError || showVerifyError
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(emptyIsError
-                          ? Color.red.opacity(0.35)
-                          : emptyCell)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(emptyIsError
-                                    ? Color.red.opacity(0.70)
-                                    : cellBorder,
-                                    lineWidth: 1)
-                    )
-                    .padding(1)
+                emptyBoardCell(isError: isError || showVerifyError)
             }
 
-            // Ghost overlay — shown while dragging a piece from the palette
-            if let dId = draggedPieceId,
-               let anchor = ghostAnchor,
-               let piece = level.pieces.first(where: { $0.id == dId }),
-               occupantId == nil {
-                let rotation = gameState.chineseArmedRotation
-                let pieceCells = piece.cells(rotation: rotation)
-                let isGhostCell = pieceCells.contains(where: {
-                    anchor.row + $0.0 == row && anchor.col + $0.1 == col
-                })
-                if isGhostCell {
-                    let proposed = ChinesePiecePlacement(
-                        row: anchor.row, col: anchor.col, rotation: rotation)
-                    let valid = level.isValidPlacement(
-                        piece: piece, proposed: proposed,
-                        existing: gameState.chinesePlacedPieces)
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(valid
-                              ? Color.green.opacity(0.50)
-                              : Color.red.opacity(0.50))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(valid
-                                        ? Color.green.opacity(0.80)
-                                        : Color.red.opacity(0.80),
-                                        lineWidth: 1.5)
-                        )
-                        .padding(1)
-                }
+            if occupantId == nil {
+                ghostCell(row: row, col: col)
             }
         }
         .frame(width: cs, height: cs)
@@ -486,13 +397,106 @@ struct ChineseGameView: View {
         }
     }
 
+    // The cell is split into small views with explicitly typed styles because the compiler
+    // gives up type-checking it as one expression (Xcode 27).
+
+    /// A cell covered by a placed piece, with its gate mark or its name.
+    @ViewBuilder
+    private func occupiedCell(piece: ChineseBoxPiece, row: Int, col: Int, cellSize cs: CGFloat) -> some View {
+        let placement: ChinesePiecePlacement? = gameState.chinesePlacedPieces[piece.id]
+        let gateMark = placement.flatMap { piece.gateMarkBoardCell(at: $0) }
+        let isMarkCell: Bool = gateMark.map { $0.row == row && $0.col == col } ?? false
+        let glowing: Bool = isMarkCell && glowGateCells
+        let markError: Bool = isMarkCell && gameState.chineseGateMarkError
+
+        let woodColor: Color = Color(hex: piece.colorHex) ?? warmGold
+        let fill: Color = markError ? Color.red.opacity(0.55) : woodColor
+        let stroke: Color = markError ? Color.red.opacity(0.85) : Color.black.opacity(0.20)
+        let strokeWidth: CGFloat = markError ? 1.5 : 0.5
+        let restingShadow: Color = markError ? Color.red.opacity(0.60) : Color.black.opacity(0.25)
+        let shadow: Color = glowing ? Color.white.opacity(0.90) : restingShadow
+        let restingRadius: CGFloat = markError ? 8 : 2
+        let shadowRadius: CGFloat = glowing ? 10 : restingRadius
+
+        RoundedRectangle(cornerRadius: 6)
+            .fill(fill)
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(stroke, lineWidth: strokeWidth)
+            )
+            .shadow(color: shadow, radius: shadowRadius, x: 0, y: 1)
+            .padding(1)
+            .animation(.easeInOut(duration: 0.25), value: markError)
+
+        if isMarkCell, let symbol = gateMark?.symbol {
+            // Gate mark carved into the wood — larger than piece name
+            let carved: Color = Color.black.opacity(glowing ? 0.90 : 0.55)
+            let markColor: Color = markError ? Color.white.opacity(0.95) : carved
+            let markGlow: Color = glowing ? Color.white.opacity(0.80) : Color.clear
+            Text(symbol)
+                .font(.system(size: cs * 0.46))
+                .foregroundStyle(markColor)
+                .shadow(color: markGlow, radius: 6, x: 0, y: 0)
+        } else {
+            // Piece name character (small, centered)
+            Text(piece.name)
+                .font(.system(size: cs * 0.28, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(0.65))
+        }
+    }
+
+    /// An uncovered cell — highlighted red on a verify error.
+    private func emptyBoardCell(isError: Bool) -> some View {
+        let fill: Color = isError ? Color.red.opacity(0.35) : emptyCell
+        let stroke: Color = isError ? Color.red.opacity(0.70) : cellBorder
+        return RoundedRectangle(cornerRadius: 4)
+            .fill(fill)
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(stroke, lineWidth: 1)
+            )
+            .padding(1)
+    }
+
+    /// Ghost overlay — shown while dragging a piece from the palette.
+    @ViewBuilder
+    private func ghostCell(row: Int, col: Int) -> some View {
+        if let valid = ghostValidity(row: row, col: col) {
+            let tint: Color = valid ? Color.green : Color.red
+            RoundedRectangle(cornerRadius: 6)
+                .fill(tint.opacity(0.50))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(tint.opacity(0.80), lineWidth: 1.5)
+                )
+                .padding(1)
+        }
+    }
+
+    /// Whether the dragged piece would fit, or nil if it does not cover this cell.
+    private func ghostValidity(row: Int, col: Int) -> Bool? {
+        guard let dId = draggedPieceId,
+              let anchor = ghostAnchor,
+              let piece = level.pieces.first(where: { $0.id == dId }) else { return nil }
+        let rotation = gameState.chineseArmedRotation
+        let coversCell = piece.cells(rotation: rotation).contains {
+            anchor.row + $0.0 == row && anchor.col + $0.1 == col
+        }
+        guard coversCell else { return nil }
+        let proposed = ChinesePiecePlacement(row: anchor.row, col: anchor.col, rotation: rotation)
+        return level.isValidPlacement(piece: piece, proposed: proposed,
+                                      existing: gameState.chinesePlacedPieces)
+    }
+
     // MARK: - Board Tap Handling
 
     /// Converts a global drag coordinate to a board (row, col) and stores it in ghostAnchor.
     /// Sets ghostAnchor to nil when the finger is outside the board.
-    private func updateGhostAnchor(at globalPoint: CGPoint, cellSize cs: CGFloat) {
-        let x = globalPoint.x - cellGridOrigin.x
-        let y = globalPoint.y - cellGridOrigin.y
+    private func updateGhostAnchor(at globalPoint: CGPoint) {
+        let cs = cellGridFrame.width / CGFloat(level.cols)
+        guard cs > 0 else { return }
+        let x = globalPoint.x - cellGridFrame.minX
+        let y = globalPoint.y - cellGridFrame.minY
         let col = Int(x / cs)
         let row = Int(y / cs)
         if row >= 0 && row < level.rows && col >= 0 && col < level.cols {
@@ -549,11 +553,19 @@ struct ChineseGameView: View {
                 .foregroundStyle(Color.stoneLight)
                 .tracking(2)
 
-            HStack(spacing: 8) {
-                ForEach(level.pieces) { piece in
-                    palettePieceButton(piece: piece)
+            // The roomiest arrangement that fits. Six pieces are wider than the iPad's
+            // side column and the iPhone's panel at full size.
+            ViewThatFits(in: .horizontal) {
+                pieceRow(level.pieces, spacing: 8, inset: 4)
+                pieceRow(level.pieces, spacing: 4)
+                pieceRow(level.pieces, spacing: 3, cellSize: 10)
+                VStack(spacing: 4) {
+                    let half = (level.pieces.count + 1) / 2
+                    pieceRow(Array(level.pieces.prefix(half)), spacing: 4)
+                    pieceRow(Array(level.pieces.dropFirst(half)), spacing: 4)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
             .padding(.horizontal, 2)
 
@@ -569,17 +581,17 @@ struct ChineseGameView: View {
                             Image(systemName: "rotate.right")
                                 .font(.system(size: 16, weight: .semibold))
                             Text("Rotate")
-                                .font(EgyptFont.title(14))
+                                .font(EgyptFont.titleBold(15))
                         }
-                        .foregroundStyle(warmGold)
+                        .foregroundStyle(Color.stoneDark)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 20)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(warmGold.opacity(0.12))
+                                .fill(warmGold.opacity(0.25))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 8)
-                                        .stroke(warmGold.opacity(0.45), lineWidth: 1)
+                                        .stroke(warmGold.opacity(0.80), lineWidth: 1)
                                 )
                         )
                     }
@@ -603,8 +615,20 @@ struct ChineseGameView: View {
 
     // MARK: - Palette Piece Button
 
+    private func pieceRow(_ pieces: [ChineseBoxPiece], spacing: CGFloat,
+                          inset: CGFloat = 0, cellSize: CGFloat = 12) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(pieces) { piece in
+                palettePieceButton(piece: piece, inset: inset, cellSize: cellSize)
+            }
+        }
+    }
+
     @ViewBuilder
-    private func palettePieceButton(piece: ChineseBoxPiece) -> some View {
+    private func palettePieceButton(piece: ChineseBoxPiece, inset: CGFloat,
+                                    cellSize: CGFloat) -> some View {
+        // The longest piece is four cells
+        let side = cellSize * 4 + 2
         let isPlaced    = gameState.chinesePlacedPieces[piece.id] != nil
         let isSelected  = gameState.chineseSelectedPieceId == piece.id
         let rotation    = isSelected ? gameState.chineseArmedRotation : 0
@@ -615,7 +639,7 @@ struct ChineseGameView: View {
         }) {
             VStack(spacing: 6) {
                 ZStack {
-                    pieceShape(piece: piece, rotation: rotation, cellSize: 12)
+                    pieceShape(piece: piece, rotation: rotation, cellSize: cellSize)
                         .opacity(isPlaced ? 0.35 : 1.0)
 
                     if isPlaced {
@@ -624,22 +648,21 @@ struct ChineseGameView: View {
                             .foregroundStyle(warmGold.opacity(0.80))
                     }
                 }
-                .frame(width: 50, height: 50, alignment: .center)
+                .frame(width: side, height: side, alignment: .center)
 
                 Text(piece.name)
-                    .font(.system(size: 14))
-                    .foregroundStyle(isPlaced
-                                     ? inkGrey.opacity(0.50)
-                                     : warmGold.opacity(0.85))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.70 : 1))
 
                 Text(piece.meaning)
-                    .font(EgyptFont.body(9))
-                    .foregroundStyle(isPlaced
-                                     ? inkGrey.opacity(0.40)
-                                     : inkGrey.opacity(0.70))
+                    .font(EgyptFont.bodySemiBold(13))
+                    .foregroundStyle(Color.stoneDark.opacity(isPlaced ? 0.70 : 1))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: side)
             }
             .padding(.vertical, 10)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, inset)
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(isSelected
@@ -665,7 +688,7 @@ struct ChineseGameView: View {
                             gameState.selectChinesePiece(id: piece.id)
                         }
                     }
-                    updateGhostAnchor(at: value.location, cellSize: computedCellSize)
+                    updateGhostAnchor(at: value.location)
                 }
                 .onEnded { value in
                     defer {
@@ -798,8 +821,7 @@ struct ChineseGameView: View {
             }
         } else {
             HapticFeedback.heavy()
-            // Already solved — GameState detects completion on piece placement,
-            // but Verify acts as a secondary trigger for player confidence.
+            gameState.completeChineseLevelIfSolved()
         }
     }
 
@@ -812,15 +834,15 @@ struct ChineseGameView: View {
         }) {
             HStack {
                 Image(systemName: "doc.text")
-                    .font(.system(size: 12))
+                    .font(.system(size: 14, weight: .semibold))
                 Text("Field Inscriptions")
-                    .font(EgyptFont.title(13))
+                    .font(EgyptFont.titleBold(15))
                     .tracking(1)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11))
+                    .font(.system(size: 13, weight: .semibold))
             }
-            .foregroundStyle(warmGold.opacity(0.70))
+            .foregroundStyle(Color.stoneDark)
             .padding(14)
         }
         .buttonStyle(.plain)
@@ -855,7 +877,7 @@ struct ChineseGameView: View {
             .padding(.bottom, 14)
 
             chineseHelpRow(number: "1", title: "Select a piece from the tray",
-                           body: "Tap any wooden piece at the bottom to select it. The selected piece is highlighted. Some pieces carry a foreign mark carved into the wood — pay attention to where they land.")
+                           body: "Tap any wooden piece at the bottom to select it. The selected piece is highlighted. Two pieces on the first tray carry a foreign mark. The tray opens only when those two marks end up side by side.")
             chineseHelpRow(number: "2", title: "Rotate before placing",
                            body: "Tap the Rotate button to turn the selected piece 90° clockwise. Pieces can be rotated up to three times.")
             chineseHelpRow(number: "3", title: "Drag the piece onto the board",
@@ -881,6 +903,7 @@ struct ChineseGameView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18)
                     .stroke(accent.opacity(0.55), lineWidth: 1.5))
         )
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
     }
 
@@ -911,24 +934,23 @@ struct ChineseGameView: View {
         let allComplete   = gameState.allSixCivsComplete
         let newCivs       = isLastLevel ? gameState.newlyUnlockedCivs(completingLevel5Of: .chinese) : []
 
-        return ScrollView(showsIndicators: false) {
+        return CompletionCard(fill: Color.stoneDark, border: Color.goldBright.opacity(0.50)) {
             VStack(spacing: 20) {
-                Spacer(minLength: 20)
-
                 Image(systemName: level.artifactSymbol)
                     .font(.system(size: 60))
-                    .foregroundStyle(warmGold)
-                    .shadow(color: warmGold.opacity(0.55), radius: 14, x: 0, y: 0)
+                    .foregroundStyle(Color.goldBright)
+                    .shadow(color: Color.goldBright.opacity(0.55), radius: 14, x: 0, y: 0)
 
                 VStack(spacing: 8) {
                     Text(isLastLevel && allComplete ? "All Six Keys Gathered" : "Box Complete")
                         .font(EgyptFont.titleBold(26))
-                        .foregroundStyle(warmGold)
+                        .foregroundStyle(Color.goldBright)
                         .tracking(2)
                     Text(level.journalTitle)
                         .font(EgyptFont.bodyItalic(17))
-                        .foregroundStyle(warmGold.opacity(0.75))
+                        .foregroundStyle(Color.goldBright.opacity(0.75))
                 }
+                .multilineTextAlignment(.center)
 
                 WinnerScene(imageName: "chinese_final",
                             completedLevelIndex: gameState.chineseCurrentLevelIndex)
@@ -945,10 +967,10 @@ struct ChineseGameView: View {
                     // Journal nudge
                     HStack(spacing: 8) {
                         Image(systemName: "book.fill").font(.system(size: 11))
-                            .foregroundStyle(warmGold.opacity(0.60))
+                            .foregroundStyle(Color.goldBright.opacity(0.60))
                         Text("A new entry has been written in your Field Diary.")
                             .font(EgyptFont.bodyItalic(13))
-                            .foregroundStyle(warmGold.opacity(0.60))
+                            .foregroundStyle(Color.goldBright.opacity(0.60))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
@@ -959,23 +981,23 @@ struct ChineseGameView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
                                 Image(systemName: "key.fill").font(.system(size: 12))
-                                    .foregroundStyle(warmGold)
+                                    .foregroundStyle(Color.goldBright)
                                 Text("The Chinese key has been carved in your Field Diary.")
                                     .font(EgyptFont.bodyItalic(13))
-                                    .foregroundStyle(warmGold)
+                                    .foregroundStyle(Color.goldBright)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                             if allComplete {
                                 Rectangle()
-                                    .fill(warmGold.opacity(0.25))
+                                    .fill(Color.goldBright.opacity(0.25))
                                     .frame(height: 0.8)
                                     .padding(.vertical, 4)
 
                                 HStack(spacing: 10) {
                                     Image(systemName: "seal.fill")
                                         .font(.system(size: 20))
-                                        .foregroundStyle(warmGold)
+                                        .foregroundStyle(Color.goldBright)
                                     Text("Six peoples. Six keys.\nThe Mandu Tablet awaits.")
                                         .font(EgyptFont.bodyItalic(14))
                                         .foregroundStyle(Color.papyrus)
@@ -985,7 +1007,7 @@ struct ChineseGameView: View {
                             } else if !newCivs.isEmpty {
                                 Text("NEW PATHS OPEN")
                                     .font(EgyptFont.title(11))
-                                    .foregroundStyle(warmGold.opacity(0.55))
+                                    .foregroundStyle(Color.goldBright.opacity(0.55))
                                     .tracking(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 ForEach(newCivs) { civ in
@@ -999,7 +1021,7 @@ struct ChineseGameView: View {
                                         }
                                         Spacer()
                                         Image(systemName: "lock.open.fill").font(.system(size: 12))
-                                            .foregroundStyle(warmGold)
+                                            .foregroundStyle(Color.goldBright)
                                     }
                                     .padding(10)
                                     .background(
@@ -1016,66 +1038,49 @@ struct ChineseGameView: View {
                             RoundedRectangle(cornerRadius: 10)
                                 .fill(Color.stoneMid.opacity(0.20))
                                 .overlay(RoundedRectangle(cornerRadius: 10)
-                                    .stroke(warmGold.opacity(0.30), lineWidth: 1))
+                                    .stroke(Color.goldBright.opacity(0.30), lineWidth: 1))
                         )
                         .transition(.opacity)
                     }
                 }
-
-                VStack(spacing: 10) {
-                    if isLastLevel && allComplete {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.chinesePendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
-                        } label: {
-                            StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else if isLastLevel {
-                        Button {
-                            HapticFeedback.heavy()
-                            gameState.chinesePendingComplete = false
-                            withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
-                        } label: {
-                            StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Button {
-                            HapticFeedback.tap()
-                            gameState.advanceChineseToNextLevel()
-                        } label: {
-                            StoneButton(title: "Next Chamber", icon: "arrow.right", style: .gold)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    Button {
-                        HapticFeedback.tap()
-                        gameState.openJournal()
-                    } label: {
-                        StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 8)
-
-                Spacer(minLength: 20)
             }
-            .padding(24)
+        } buttons: {
+            if isLastLevel && allComplete {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.chinesePendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.openManduTablet() }
+                } label: {
+                    StoneButton(title: "Open the Mandu Tablet", icon: "seal.fill", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else if isLastLevel {
+                Button {
+                    HapticFeedback.heavy()
+                    gameState.chinesePendingComplete = false
+                    withAnimation(.easeInOut(duration: 0.4)) { gameState.startNewGame() }
+                } label: {
+                    StoneButton(title: "Continue Expedition", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    HapticFeedback.tap()
+                    gameState.advanceChineseToNextLevel()
+                } label: {
+                    StoneButton(title: "Next Chamber", icon: "arrow.right", style: .gold)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                HapticFeedback.tap()
+                gameState.openJournal()
+            } label: {
+                StoneButton(title: "Open Field Diary", icon: "book.fill", style: .muted)
+            }
+            .buttonStyle(.plain)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.stoneDark)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(warmGold.opacity(0.50), lineWidth: 1.2)
-                )
-        )
-        .shadow(color: .black.opacity(0.55), radius: 22, x: 0, y: 8)
-        .padding(.horizontal, 24)
-        .frame(maxHeight: UIScreen.main.bounds.height * 0.82)
     }
 
 }

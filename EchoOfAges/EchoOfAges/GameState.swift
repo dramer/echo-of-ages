@@ -57,14 +57,13 @@ final class GameState: ObservableObject {
     // Decipher penalty (Egyptian puzzle only)
     // After 2 failed decipher attempts the grid resets with new fixed positions.
     @Published var egyptDecipherFailCount: Int = 0
-    @Published var egyptPenaltyFixedPositions: Set<GridPosition>? = nil
     @Published var egyptPenaltyMessage: String? = nil
 
     // Progress
     @Published var unlockedJournalEntries: Set<Int> = []
 
-    // The journal entry to highlight (set when completing a level)
-    @Published var spotlightJournalId: Int? = nil
+    // The diary chapter to open next (set when completing a level in any civilization)
+    @Published var spotlightChapter: DiaryChapterID? = nil
 
     // Archaeologist's Codex — glyphs discovered so far, in encounter order
     @Published var discoveredGlyphs: [Glyph] = []
@@ -76,7 +75,9 @@ final class GameState: ObservableObject {
     @Published var pendingDecodedMessage: String = ""
 
     // Settings
-    @Published var showIntroOnLaunch: Bool = true
+    /// Play the opening story on every launch. New players always see it once regardless.
+    @Published var showIntroOnLaunch: Bool = false
+    private var hasPlayedIntroThisLaunch = false
 
     // Archaeologist name — prompted once on first launch, editable in Settings
     @Published var playerName: String = ""
@@ -120,6 +121,34 @@ final class GameState: ObservableObject {
     // Ordered list of discovered glyphs (respects Glyph.allCases canonical order)
     var codexGlyphs: [Glyph] {
         Glyph.allCases.filter { discoveredGlyphs.contains($0) }
+    }
+
+    /// Every diary chapter the player has earned, in reading order across all six civilizations.
+    var unlockedChapters: [DiaryChapterID] {
+        CivilizationID.allCases.flatMap { civ -> [DiaryChapterID] in
+            let solved: Set<Int>
+            switch civ {
+            case .egyptian: solved = Set(decodedMessages.keys)
+            case .norse:    solved = norseUnlockedLevels
+            case .sumerian: solved = sumerianUnlockedLevels
+            case .maya:     solved = mayanUnlockedLevels
+            case .celtic:   solved = celticUnlockedLevels
+            case .chinese:  solved = chineseUnlockedLevels
+            }
+            return solved.sorted().map { DiaryChapterID(civ: civ, level: $0) }
+        }
+    }
+
+    /// Clues for the puzzle the player is working on, shown on the diary's Field Notes page.
+    var currentFieldNotes: FieldNotes {
+        switch lastActiveCivilization ?? .egyptian {
+        case .egyptian: return FieldNotes(currentLevel)
+        case .norse:    return FieldNotes(norseCurrentLevel)
+        case .sumerian: return FieldNotes(sumerianCurrentLevel)
+        case .maya:     return FieldNotes(mayanCurrentLevel)
+        case .celtic:   return FieldNotes(CelticDifficulty.all[celticCurrentLevelIndex])
+        case .chinese:  return FieldNotes(chineseCurrentLevel)
+        }
     }
 
     // All 5 chronicle entries in narrative order
@@ -334,6 +363,15 @@ final class GameState: ObservableObject {
         }
     }
 
+    /// Leaves a puzzle for the diary or the title. Never for another puzzle: after
+    /// "Continue Expedition" the previous screen is a tablet that is already finished.
+    private func returnFromPuzzle() {
+        switch previousScreen {
+        case .journal, .debug: currentScreen = previousScreen
+        default:               currentScreen = .title
+        }
+    }
+
     func openSettings() {
         // Open the journal and jump directly to the settings page (always last before debug).
         // JournalView watches journalTargetPage and scrolls to it on appear.
@@ -382,12 +420,24 @@ final class GameState: ObservableObject {
         }
     }
 
+    /// Plays the opening story if it is due: once for a new player, or once per launch
+    /// when "Show on launch" is on. Called from the title screen after the player has a name,
+    /// because the story greets them by it.
+    func playIntroIfDue() {
+        guard currentScreen == .title, !needsPlayerName else { return }
+        guard !hasSeenIntro || (showIntroOnLaunch && !hasPlayedIntroThisLaunch) else { return }
+        playIntro()
+    }
+
     func playIntro() {
+        hasPlayedIntroThisLaunch = true
         previousScreen = currentScreen
         currentScreen = .intro
     }
 
     func finishIntro() {
+        // A skipped intro can still have a timer running. Never pull the player out of a puzzle.
+        guard currentScreen == .intro else { return }
         markIntroSeen()
         currentScreen = .title
     }
@@ -413,7 +463,6 @@ final class GameState: ObservableObject {
         selectedGlyph = nil
         errorCells = []
         egyptDecipherFailCount = 0
-        egyptPenaltyFixedPositions = nil
         egyptPenaltyMessage = nil
         currentPuzzleHadDecipherError = false
         // Generate a fresh puzzle each time the player enters a level.
@@ -432,7 +481,6 @@ final class GameState: ObservableObject {
         selectedGlyph = nil
         errorCells = []
         egyptDecipherFailCount = 0
-        egyptPenaltyFixedPositions = nil
         egyptPenaltyMessage = nil
         resetGrid(for: currentLevel)
     }
@@ -496,7 +544,14 @@ final class GameState: ObservableObject {
     // MARK: Verify (highlights mistakes temporarily)
 
     func verifyPlacement() {
+        guard !isAnimatingCompletion else { return }
         let level = currentLevel
+        // Placing the last glyph normally finishes the level. This covers a board that
+        // was already correct when it was restored.
+        if level.isSolved(playerGrid) {
+            handleLevelComplete()
+            return
+        }
         var mistakes = Set<GridPosition>()
         for row in 0..<level.rows {
             for col in 0..<level.cols {
@@ -529,38 +584,21 @@ final class GameState: ObservableObject {
         }
     }
 
-    /// Resets the Egyptian grid with a fresh random set of fixed positions — same solution, new anchors.
+    /// Resets the Egyptian grid with a new set of fixed positions — same solution, new anchors.
+    /// The new anchors always leave exactly one answer, because that is the only one accepted.
     private func applyDecipherPenalty() {
-        let level = currentLevel
-        let allPositions = (0..<level.rows).flatMap { row in
-            (0..<level.cols).map { col in GridPosition(row: row, col: col) }
-        }
-        // Keep the same number of fixed cells as the original level, placed in new spots
-        let fixedCount = level.fixedPositions.count
-        let shuffled = allPositions.shuffled()
-        let newFixed = Set(shuffled.prefix(fixedCount))
-
-        egyptPenaltyFixedPositions = newFixed
+        egyptCurrentLevel = EgyptianGenerator.reanchor(currentLevel)
         egyptDecipherFailCount = 0
-
-        // Rebuild the player grid: fixed cells show the solution value, rest are nil
-        var newGrid: [[Glyph?]] = Array(repeating: Array(repeating: nil, count: level.cols), count: level.rows)
-        for pos in newFixed {
-            newGrid[pos.row][pos.col] = level.solution[pos.row][pos.col]
-        }
-        playerGrid = newGrid
+        resetGrid(for: currentLevel)
         selectedGlyph = nil
         errorCells = []
 
         egyptPenaltyMessage = "Cheaters never prosper.\nThe stones have been rearranged."
     }
 
-    /// Returns true if the given position is a fixed (pre-placed) cell, accounting for any penalty reshuffle.
+    /// Returns true if the given position is a fixed (pre-placed) cell.
     func isEgyptianFixed(_ pos: GridPosition) -> Bool {
-        if let penalty = egyptPenaltyFixedPositions {
-            return penalty.contains(pos)
-        }
-        return currentLevel.isFixed(pos)
+        currentLevel.isFixed(pos)
     }
 
     // MARK: Achievement Helpers
@@ -574,6 +612,14 @@ final class GameState: ObservableObject {
             + mayanUnlockedLevels.count
             + chineseUnlockedLevels.count
             + celticUnlockedLevels.count
+    }
+
+    /// Remembers that this civilization had a mistake, which rules out its "perfect"
+    /// achievement. Saved at once: the completion handlers save before they get here.
+    private func recordDecipherErrors(for civ: CivilizationID) {
+        guard currentPuzzleHadDecipherError else { return }
+        civsWithDecipherErrors.insert(civ)
+        saveProgress()
     }
 
     /// Fires milestone achievements that depend on cross-civilization progress.
@@ -620,7 +666,7 @@ final class GameState: ObservableObject {
         // Unlock journal entry
         let entryId = level.journalEntry.id
         unlockedJournalEntries.insert(entryId)
-        spotlightJournalId = entryId
+        spotlightChapter = DiaryChapterID(civ: .egyptian, level: level.id)
 
         // Record decoded message for the chronicle
         decodedMessages[level.id] = level.decodedMessage
@@ -646,7 +692,7 @@ final class GameState: ObservableObject {
         if currentLevelIndex == Level.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.egyptComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.egyptian) }
+        recordDecipherErrors(for: .egyptian)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if currentLevelIndex == Level.allLevels.count - 1 && !civsWithDecipherErrors.contains(.egyptian) {
             gc.unlock(GameCenterManager.Achievement.perfectEgypt)
@@ -925,6 +971,7 @@ final class GameState: ObservableObject {
         HapticFeedback.success()
         soundManager?.playEffect(.solve)
         norseUnlockedLevels.insert(norseCurrentLevel.id)
+        spotlightChapter = DiaryChapterID(civ: .norse, level: norseCurrentLevel.id)
         if norseCurrentLevelIndex == PathLevel.allLevels.count - 1 {
             recordKey(for: .norse)
         }
@@ -937,7 +984,7 @@ final class GameState: ObservableObject {
         if norseCurrentLevelIndex == PathLevel.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.norseComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.norse) }
+        recordDecipherErrors(for: .norse)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if norseCurrentLevelIndex == PathLevel.allLevels.count - 1 && !civsWithDecipherErrors.contains(.norse) {
             gc.unlock(GameCenterManager.Achievement.perfectNorse)
@@ -1239,6 +1286,7 @@ final class GameState: ObservableObject {
         HapticFeedback.success()
         let level = sumerianCurrentLevel
         sumerianUnlockedLevels.insert(level.id)
+        spotlightChapter = DiaryChapterID(civ: .sumerian, level: level.id)
         sumerianPendingDecodedMessage = level.decodedMessage
         if sumerianCurrentLevelIndex == SumerianLevel.allLevels.count - 1 {
             recordKey(for: .sumerian)
@@ -1247,7 +1295,7 @@ final class GameState: ObservableObject {
         if sumerianCurrentLevelIndex == 0 && needsKeyGate(for: .sumerian) {
             passKeyGate(for: .sumerian)
         }
-        UserDefaults.standard.set(Array(sumerianUnlockedLevels), forKey: "EOA_sumerianUnlocked")
+        saveProgress()
         // ── Game Center achievements ──────────────────────────────────────────
         let gc = GameCenterManager.shared
         if totalPuzzlesSolved == 1 {
@@ -1256,7 +1304,7 @@ final class GameState: ObservableObject {
         if sumerianCurrentLevelIndex == SumerianLevel.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.sumerianComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.sumerian) }
+        recordDecipherErrors(for: .sumerian)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if sumerianCurrentLevelIndex == SumerianLevel.allLevels.count - 1 && !civsWithDecipherErrors.contains(.sumerian) {
             gc.unlock(GameCenterManager.Achievement.perfectSumerian)
@@ -1632,7 +1680,7 @@ final class GameState: ObservableObject {
     }
 
     func closeManduTablet() {
-        currentScreen = (previousScreen == .manduTablet) ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     // MARK: Reset Civilization
@@ -1771,7 +1819,7 @@ final class GameState: ObservableObject {
 
     func closeMayanGame() {
         mayanPendingComplete = false
-        currentScreen = previousScreen == .mayanGame ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     func loadMayanLevel(_ index: Int) {
@@ -1849,6 +1897,7 @@ final class GameState: ObservableObject {
     }
 
     func verifyMayanPlacement() {
+        guard !mayanPendingComplete else { return }
         let wrong = mayanCurrentLevel.incorrectCells(mayanPlayerGrid)
         if wrong.isEmpty && mayanCurrentLevelIndex == 0 && needsKeyGate(for: .maya)
             && !mysteryMarkIsCorrect(for: .maya) {
@@ -1856,6 +1905,14 @@ final class GameState: ObservableObject {
             return
         }
         mayanErrorCells = wrong
+        if mayanCurrentLevel.isSolved(mayanPlayerGrid) {
+            // Grid is correct and mystery mark check passed — complete the level
+            if mayanCurrentLevelIndex == 0 && needsKeyGate(for: .maya) {
+                passKeyGate(for: .maya)
+            }
+            completeMayanLevel()
+            return
+        }
         if !wrong.isEmpty {
             currentPuzzleHadDecipherError = true
             mayanDecipherAttempts += 1
@@ -1894,6 +1951,7 @@ final class GameState: ObservableObject {
         clearMayanSave()
         let level = mayanCurrentLevel
         mayanUnlockedLevels.insert(level.id)
+        spotlightChapter = DiaryChapterID(civ: .maya, level: level.id)
         if mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1 {
             recordKey(for: .maya)
         }
@@ -1909,7 +1967,7 @@ final class GameState: ObservableObject {
         if mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1 {
             gc.unlock(GameCenterManager.Achievement.mayanComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.maya) }
+        recordDecipherErrors(for: .maya)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if mayanCurrentLevelIndex == MayanLevel.allLevels.count - 1 && !civsWithDecipherErrors.contains(.maya) {
             gc.unlock(GameCenterManager.Achievement.perfectMaya)
@@ -1958,7 +2016,7 @@ final class GameState: ObservableObject {
 
     func closeChineseGame() {
         chinesePendingComplete = false
-        currentScreen = previousScreen == .chineseGame ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     func loadChineseLevel(_ index: Int) {
@@ -2014,9 +2072,16 @@ final class GameState: ObservableObject {
         chineseArmedRotation = 0
         HapticFeedback.tap()
         soundManager?.playEffect(.place)
-        if level.isSolved(chinesePlacedPieces) {
+        completeChineseLevelIfSolved()
+    }
+
+    /// Finishes the level when the tray is correctly filled. Called after each placement,
+    /// and by Decipher for a tray that was already full when it was restored.
+    func completeChineseLevelIfSolved() {
+        guard !chinesePendingComplete, !chineseGateMarkError else { return }
+        if chineseCurrentLevel.isSolved(chinesePlacedPieces) {
             if chineseCurrentLevelIndex == 0 {
-                // Level 1 gate: the strip (ᚅ) and hook (ᛚ) marks must land
+                // Level 1 gate: the strip (ᚅ) and hook (≋) marks must land
                 // on adjacent cells. The tray has two valid packings — only one
                 // puts the marks side by side. Wrong packing: flash and reset.
                 if chineseLevel1MarksAdjacent() {
@@ -2064,6 +2129,7 @@ final class GameState: ObservableObject {
         clearChineseSave()
         let level = chineseCurrentLevel
         chineseUnlockedLevels.insert(level.id)
+        spotlightChapter = DiaryChapterID(civ: .chinese, level: level.id)
         if chineseCurrentLevelIndex == ChineseBoxLevel.allLevels.count - 1 {
             recordKey(for: .chinese)
         }
@@ -2283,6 +2349,11 @@ final class GameState: ObservableObject {
             journalTitle: template.journalTitle,
             journalBody: template.journalBody
         )
+        // Boards saved by older builds could hide a symbol completely. Start those fresh.
+        guard restored.isSolvableByLogic else {
+            clearMayanSave()
+            return nil
+        }
         switch levelIndex {
         case 0: mayanGeneratedLevel1 = restored
         case 1: mayanGeneratedLevel2 = restored
@@ -2436,6 +2507,7 @@ final class GameState: ObservableObject {
 
         // Reconstruct PathLevel from saved data
         let template = PathLevel.allLevels[norseCurrentLevelIndex]
+        let solution = save.solution.map { GridPosition(row: $0.row, col: $0.col) }
         let restoredLevel = PathLevel(
             id: template.id,
             civilization: template.civilization,
@@ -2445,12 +2517,16 @@ final class GameState: ObservableObject {
             inscriptions: template.inscriptions,
             rows: template.rows,
             cols: template.cols,
-            solution: save.solution.map { GridPosition(row: $0.row, col: $0.col) },
+            solution: solution,
             waypoints: save.waypoints.map { wp in
                 Waypoint(id: wp.id, pathIndex: wp.pathIndex,
                          position: GridPosition(row: wp.pos.row, col: wp.pos.col),
                          rune: wp.rune, runeName: wp.runeName, meaning: wp.meaning,
-                         isStart: wp.isStart, isEnd: wp.isEnd)
+                         isStart: wp.isStart, isEnd: wp.isEnd,
+                         // Carved stones have no rune. Their direction isn't in the save file,
+                         // so read it back from the path they sit on.
+                         passThrough: wp.rune.isEmpty
+                             ? PassThroughType.along(solution, at: wp.pathIndex) : nil)
             },
             blockedCells: Set(save.blocked.map { GridPosition(row: $0.row, col: $0.col) }),
             journalEntry: template.journalEntry,
@@ -2458,6 +2534,8 @@ final class GameState: ObservableObject {
         )
         norseActiveLevel = restoredLevel
         norsePath = save.path.map { GridPosition(row: $0.row, col: $0.col) }
+        // A full path is judged on its last step, so a restored one could never finish
+        if norsePath.count == restoredLevel.totalCells { norsePath = [] }
         norseResetCount = save.resetCount
         lastRestoredDate = save.savedAt
         return save.savedAt
@@ -2479,7 +2557,7 @@ final class GameState: ObservableObject {
 
     func closeCelticGame() {
         celticPendingComplete = false
-        currentScreen = previousScreen == .celticGame ? .title : previousScreen
+        returnFromPuzzle()
     }
 
     func loadCelticLevel(_ index: Int) {
@@ -2556,7 +2634,8 @@ final class GameState: ObservableObject {
                         celticKeyGateAttempts = 0
                         flashMysteryMarkWrong()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                            self.resetCelticGrid()
+                            // The player may have corrected the mark and finished meanwhile
+                            if self.needsKeyGate(for: .celtic) { self.resetCelticGrid() }
                         }
                     } else {
                         flashMysteryMarkWrong()
@@ -2600,7 +2679,7 @@ final class GameState: ObservableObject {
     }
 
     func verifyCelticPlacement() {
-        guard let puzzle = celticCurrentPuzzle else { return }
+        guard let puzzle = celticCurrentPuzzle, !celticPendingComplete else { return }
         let errors = puzzle.errorCells(in: celticPlayerGrid)
         if errors.isEmpty && celticCurrentLevelIndex == 0 && needsKeyGate(for: .celtic)
             && !mysteryMarkIsCorrect(for: .celtic) {
@@ -2609,7 +2688,8 @@ final class GameState: ObservableObject {
                 celticKeyGateAttempts = 0
                 flashMysteryMarkWrong()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                    self.resetCelticGrid()
+                    // The player may have corrected the mark and finished meanwhile
+                    if self.needsKeyGate(for: .celtic) { self.resetCelticGrid() }
                 }
             } else {
                 flashMysteryMarkWrong()
@@ -2617,6 +2697,16 @@ final class GameState: ObservableObject {
             return
         }
         celticErrorCells = errors
+        if puzzle.isSolved(celticPlayerGrid) {
+            // The grid was already correct: the foreign mark was put right afterwards,
+            // or the board was restored.
+            if celticCurrentLevelIndex == 0 && needsKeyGate(for: .celtic) {
+                celticKeyGateAttempts = 0
+                passKeyGate(for: .celtic)
+            }
+            completeCelticLevel()
+            return
+        }
         if !errors.isEmpty {
             currentPuzzleHadDecipherError = true
             HapticFeedback.heavy()
@@ -2631,6 +2721,7 @@ final class GameState: ObservableObject {
         clearCelticSave()
         let levelId = celticCurrentLevelIndex + 1   // IDs are 1-based
         celticUnlockedLevels.insert(levelId)
+        spotlightChapter = DiaryChapterID(civ: .celtic, level: levelId)
         if celticCurrentLevelIndex == CelticDifficulty.all.count - 1 {
             recordKey(for: .celtic)
         }
@@ -2646,7 +2737,7 @@ final class GameState: ObservableObject {
         if celticCurrentLevelIndex == CelticDifficulty.all.count - 1 {
             gc.unlock(GameCenterManager.Achievement.celticComplete)
         }
-        if currentPuzzleHadDecipherError { civsWithDecipherErrors.insert(.celtic) }
+        recordDecipherErrors(for: .celtic)
         if !currentPuzzleHadDecipherError { gc.unlock(GameCenterManager.Achievement.noHints) }
         if celticCurrentLevelIndex == CelticDifficulty.all.count - 1 && !civsWithDecipherErrors.contains(.celtic) {
             gc.unlock(GameCenterManager.Achievement.perfectCeltic)
@@ -2705,9 +2796,10 @@ final class GameState: ObservableObject {
         UserDefaults.standard.set(discoveredGlyphs.map(\.rawValue), forKey: "EOA_codex")
         let messagesDict = decodedMessages.reduce(into: [String: String]()) { $0["\($1.key)"] = $1.value }
         UserDefaults.standard.set(messagesDict, forKey: "EOA_chronicle")
-        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_showIntro")
+        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_introEveryLaunch")
         UserDefaults.standard.set(playerName, forKey: "EOA_playerName")
         UserDefaults.standard.set(Array(norseUnlockedLevels), forKey: "EOA_norseUnlocked")
+        UserDefaults.standard.set(Array(sumerianUnlockedLevels), forKey: "EOA_sumerianUnlocked")
         UserDefaults.standard.set(Array(mayanUnlockedLevels), forKey: "EOA_mayanUnlocked")
         UserDefaults.standard.set(Array(chineseUnlockedLevels), forKey: "EOA_chineseUnlocked")
         UserDefaults.standard.set(Array(celticUnlockedLevels),  forKey: "EOA_celticUnlocked")
@@ -2751,17 +2843,16 @@ final class GameState: ObservableObject {
 
         let rawKeys = UserDefaults.standard.dictionary(forKey: "EOA_discoveredKeys") as? [String: String] ?? [:]
         discoveredKeys = rawKeys.reduce(into: [CivilizationID: String]()) {
-            if let civ = CivilizationID(rawValue: $1.key) { $0[civ] = $1.value }
+            // Look the mark up again rather than trusting the saved one: Norse and Maya
+            // were given their own marks after some saves were written.
+            if let civ = CivilizationID(rawValue: $1.key) { $0[civ] = TreeOfLifeKeys.produced(by: civ) }
         }
         let rawGate = UserDefaults.standard.array(forKey: "EOA_keyGateAnswered") as? [String] ?? []
         civKeyGateAnswered = Set(rawGate.compactMap { CivilizationID(rawValue: $0) })
 
-        // Default showIntroOnLaunch to true only on first ever run
-        if UserDefaults.standard.object(forKey: "EOA_showIntro") == nil {
-            showIntroOnLaunch = true
-        } else {
-            showIntroOnLaunch = UserDefaults.standard.bool(forKey: "EOA_showIntro")
-        }
+        // Older builds wrote "EOA_showIntro" = true for everyone while the setting did
+        // nothing, so it is not a choice the player made. A new key starts it off.
+        showIntroOnLaunch = UserDefaults.standard.bool(forKey: "EOA_introEveryLaunch")
 
         playerName = UserDefaults.standard.string(forKey: "EOA_playerName") ?? ""
 
@@ -2791,7 +2882,7 @@ final class GameState: ObservableObject {
     }
 
     func saveSettings() {
-        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_showIntro")
+        UserDefaults.standard.set(showIntroOnLaunch, forKey: "EOA_introEveryLaunch")
         UserDefaults.standard.set(playerName, forKey: "EOA_playerName")
     }
 
@@ -2815,7 +2906,7 @@ final class GameState: ObservableObject {
         discoveredGlyphs = []
         decodedMessages = [:]
         pendingDecodedMessage = ""
-        spotlightJournalId = nil
+        spotlightChapter = nil
         resetGrid(for: Level.allLevels[0])
 
         // ── Norse ─────────────────────────────────────────────────
