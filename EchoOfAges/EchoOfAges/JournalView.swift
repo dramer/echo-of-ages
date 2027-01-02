@@ -5,6 +5,7 @@
 // Swipe left/right to turn pages. All text uses a handwritten font.
 
 import SwiftUI
+import UIKit
 
 // MARK: - Diary page type
 
@@ -63,6 +64,7 @@ private func handFont(_ size: CGFloat, bold: Bool = false) -> Font {
 
 struct JournalView: View {
     @EnvironmentObject var gameState: GameState
+    @Environment(SoundManager.self) private var soundManager
     @State private var currentPageIndex: Int = 0
     /// Active spread index for iPad landscape two-page view (1 spread = 2 pages).
     @State private var spreadIndex: Int = 0
@@ -190,7 +192,8 @@ struct JournalView: View {
         }
         .onChange(of: spreadIndex) { _, s in
             let p = s * 2
-            if currentPageIndex != p { currentPageIndex = p }
+            // Either page of the spread will do. Forcing the left one skipped a page going back.
+            if currentPageIndex / 2 != s { currentPageIndex = p }
         }
         .onChange(of: gameState.journalTargetPage) { _, target in
             // Handles target page changes while the journal is already open
@@ -206,24 +209,16 @@ struct JournalView: View {
     /// keeps clear of the clock itself.
     private func unevenEdgePager(_ geo: GeometryProxy) -> some View {
         let insets = geo.safeAreaInsets
-        return ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(0..<pages.count, id: \.self) { index in
-                    BookPage(pageType: pages[index], pageNumber: index + 1, totalPages: pages.count, pages: pages)
-                        .environmentObject(gameState)
-                        .frame(width: geo.size.width, height: max(0, geo.size.height - 124))
-                        .padding(.leading, insets.leading)
-                        .padding(.trailing, insets.trailing)
-                }
-            }
-            .scrollTargetLayout()
+        return DiaryPager(count: pages.count, selection: $currentPageIndex) { index in
+            BookPage(pageType: pages[index], pageNumber: index + 1, totalPages: pages.count, pages: pages)
+                .padding(.leading, insets.leading)
+                .padding(.trailing, insets.trailing)
+                // UIKit sits in between, so hand over what the pages need
+                .environmentObject(gameState)
+                .environment(soundManager)
         }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: Binding<Int?>(
-            get: { currentPageIndex },
-            set: { if let page = $0 { currentPageIndex = page } }
-        ))
-        .scrollIndicators(.hidden)
+        // Folding or turning the device starts a new pager on the same page
+        .id("\(geo.size.width) \(insets.leading)")
         .ignoresSafeArea(edges: .horizontal)
     }
 
@@ -341,6 +336,86 @@ struct JournalView: View {
             }
         }
         .padding(.horizontal, 16)
+    }
+}
+
+// MARK: - Diary Pager (iPhone Duo)
+
+/// UIKit's page controller: one page per swipe, and it always settles on a page.
+private struct DiaryPager<Page: View>: UIViewControllerRepresentable {
+    let count: Int
+    @Binding var selection: Int
+    let page: (Int) -> Page
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        pager.view.backgroundColor = .clear
+        pager.dataSource = context.coordinator
+        pager.delegate = context.coordinator
+        pager.setViewControllers([context.coordinator.host(selection)], direction: .forward, animated: false)
+        return pager
+    }
+
+    func updateUIViewController(_ pager: UIPageViewController, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.showSelection(in: pager)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        var parent: DiaryPager
+        private var isTurning = false
+
+        init(_ parent: DiaryPager) { self.parent = parent }
+
+        /// The page's number is kept in its view's tag.
+        func host(_ index: Int) -> UIViewController {
+            let host = UIHostingController(rootView: parent.page(index))
+            host.safeAreaRegions = []   // The page pads itself
+            host.view.backgroundColor = .clear
+            host.view.tag = index
+            return host
+        }
+
+        /// Follows the arrows and quick-jump buttons.
+        func showSelection(in pager: UIPageViewController) {
+            guard !isTurning, let shown = pager.viewControllers?.first else { return }
+            let target = parent.selection
+            let current = shown.view.tag
+            guard target != current, (0..<parent.count).contains(target) else {
+                (shown as? UIHostingController<Page>)?.rootView = parent.page(current)
+                return
+            }
+            // Only the next page slides in. After an animated jump the controller would
+            // still hold the old neighbours.
+            let isNeighbour = abs(target - current) == 1
+            isTurning = isNeighbour
+            pager.setViewControllers([host(target)], direction: target > current ? .forward : .reverse,
+                                     animated: isNeighbour) { [weak self, weak pager] _ in
+                guard isNeighbour, let self, let pager else { return }
+                self.isTurning = false
+                self.showSelection(in: pager)   // Catches up with taps made during the turn
+            }
+        }
+
+        func pageViewController(_ pager: UIPageViewController,
+                                viewControllerBefore shown: UIViewController) -> UIViewController? {
+            shown.view.tag > 0 ? host(shown.view.tag - 1) : nil
+        }
+
+        func pageViewController(_ pager: UIPageViewController,
+                                viewControllerAfter shown: UIViewController) -> UIViewController? {
+            shown.view.tag + 1 < parent.count ? host(shown.view.tag + 1) : nil
+        }
+
+        func pageViewController(_ pager: UIPageViewController, didFinishAnimating finished: Bool,
+                                previousViewControllers: [UIViewController],
+                                transitionCompleted completed: Bool) {
+            guard completed, let shown = pager.viewControllers?.first else { return }
+            parent.selection = shown.view.tag
+        }
     }
 }
 
