@@ -253,7 +253,7 @@ struct MayanWheelView: View {
             let availH   = geo.size.height - 36
             return min(leftColW, availH, 600)
         } else {
-            return min(geo.size.width - 64, 640)
+            return PuzzleLayout.mayaTurningWheel(width: geo.size.width)
         }
     }
 

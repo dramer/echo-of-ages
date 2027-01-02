@@ -33,7 +33,7 @@ struct ChineseGameView: View {
     // Drag-to-place state
     @State private var draggedPieceId: String?           = nil
     @State private var ghostAnchor: (row: Int, col: Int)? = nil
-    @State private var cellGridOrigin: CGPoint            = .zero
+    @State private var cellGridFrame: CGRect              = .zero
 
     // Gate mark reveal glow — briefly highlights the two adjacent marked cells on L1 solve
     @State private var glowGateCells: Bool = false
@@ -51,11 +51,8 @@ struct ChineseGameView: View {
     // MARK: - Body
 
     // Cell size computed from available width — avoids GeometryReader height estimation bugs.
-    private var computedCellSize: CGFloat { computedCellSize(forWidth: UIScreen.main.bounds.width) }
-
     private func computedCellSize(forWidth w: CGFloat) -> CGFloat {
-        let available = min(w - 36, 560.0)
-        return max(44, available / CGFloat(level.cols))
+        PuzzleLayout.chineseCell(width: w, columns: level.cols)
     }
 
     var body: some View {
@@ -74,7 +71,7 @@ struct ChineseGameView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         levelHeader
-                        boardSection(cellSize: computedCellSize)
+                        boardSection(cellSize: computedCellSize(forWidth: geo.size.width))
                         inscriptionsSection
                     }
                     .padding(.horizontal, 18)
@@ -361,17 +358,7 @@ struct ChineseGameView: View {
                         }
                     }
                 }
-                .background(
-                    GeometryReader { geo in
-                        Color.clear
-                            .onAppear {
-                                cellGridOrigin = geo.frame(in: .global).origin
-                            }
-                            .onChange(of: geo.frame(in: .global).origin) { _, newOrigin in
-                                cellGridOrigin = newOrigin
-                            }
-                    }
-                )
+                .trackGlobalFrame { cellGridFrame = $0 }
                 .padding(8)
             }
             .frame(maxWidth: .infinity, alignment: .center)
@@ -503,9 +490,11 @@ struct ChineseGameView: View {
 
     /// Converts a global drag coordinate to a board (row, col) and stores it in ghostAnchor.
     /// Sets ghostAnchor to nil when the finger is outside the board.
-    private func updateGhostAnchor(at globalPoint: CGPoint, cellSize cs: CGFloat) {
-        let x = globalPoint.x - cellGridOrigin.x
-        let y = globalPoint.y - cellGridOrigin.y
+    private func updateGhostAnchor(at globalPoint: CGPoint) {
+        let cs = cellGridFrame.width / CGFloat(level.cols)
+        guard cs > 0 else { return }
+        let x = globalPoint.x - cellGridFrame.minX
+        let y = globalPoint.y - cellGridFrame.minY
         let col = Int(x / cs)
         let row = Int(y / cs)
         if row >= 0 && row < level.rows && col >= 0 && col < level.cols {
@@ -697,7 +686,7 @@ struct ChineseGameView: View {
                             gameState.selectChinesePiece(id: piece.id)
                         }
                     }
-                    updateGhostAnchor(at: value.location, cellSize: computedCellSize)
+                    updateGhostAnchor(at: value.location)
                 }
                 .onEnded { value in
                     defer {

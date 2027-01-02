@@ -367,7 +367,8 @@ struct ManduTabletView: View {
                                         : (earned ? (isPlaced ? paper.opacity(0.25) : paper.opacity(0.50)) : paper.opacity(0.15)),
                                         lineWidth: isArmed ? 2.5 : 1.5)
                         )
-                        .frame(width: 44, height: 44)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 44, maxHeight: 44)  // Seven must fit a 375 pt iPhone
 
                     if earned {
                         Text(symbol)
@@ -414,7 +415,8 @@ struct ManduTabletView: View {
                                         : (isPlaced ? inkRed.opacity(0.30) : inkRed.opacity(0.75)),
                                         lineWidth: isArmed ? 2.5 : 1.5)
                         )
-                        .frame(width: 44, height: 44)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 44, maxHeight: 44)  // Seven must fit a 375 pt iPhone
 
                     Text(symbol)
                         .font(.system(size: 22))

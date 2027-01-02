@@ -426,10 +426,10 @@ struct PathGameView: View {
         let level   = gameState.norseCurrentLevel
         let spacing = gridSpacing
         let pad     = gridPadding
-        let cs      = cellSize(cols: level.cols, rows: level.rows,
-                               availableWidth: availableWidth, availableHeight: availableHeight,
-                               maxCell: maxCellSize)
-        let gridW   = CGFloat(level.cols) * cs + CGFloat(level.cols - 1) * spacing + 2 * pad
+        let cs      = PuzzleLayout.gridCell(columns: level.cols, rows: level.rows, spacing: spacing,
+                                            availableWidth: availableWidth, availableHeight: availableHeight,
+                                            maxCell: maxCellSize)
+        let gridW   = PuzzleLayout.gridWidth(cell: cs, columns: level.cols, spacing: spacing)
         let gridH   = CGFloat(level.rows) * cs + CGFloat(level.rows - 1) * spacing + 2 * pad
 
         return ZStack {
@@ -489,17 +489,7 @@ struct PathGameView: View {
     // MARK: Grid Metrics
 
     private let gridSpacing: CGFloat = 5
-    private let gridPadding: CGFloat = 10
-
-    private func cellSize(cols: Int, rows: Int,
-                          availableWidth: CGFloat, availableHeight: CGFloat,
-                          maxCell: CGFloat = 80) -> CGFloat {
-        let hs  = CGFloat(cols - 1) * gridSpacing
-        let vs  = CGFloat(rows - 1) * gridSpacing
-        let byW = (availableWidth  - hs - 2 * gridPadding) / CGFloat(cols)
-        let byH = (availableHeight - vs - 2 * gridPadding) / CGFloat(rows)
-        return min(byW, byH, maxCell)
-    }
+    private let gridPadding = PuzzleLayout.gridPadding
 
     // MARK: Path Line Drawing (Canvas)
 

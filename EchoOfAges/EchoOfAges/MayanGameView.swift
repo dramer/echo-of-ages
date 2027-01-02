@@ -413,11 +413,7 @@ struct MayanGameView: View {
             let availH   = geo.size.height - 36
             return min(leftColW, availH, 600)
         } else {
-            let availW   = geo.size.width - 36
-            let reserved: CGFloat = isPhone ? 380 : 540
-            let maxFromH = geo.size.height - reserved
-            let candidate = min(availW, max(maxFromH, 280))
-            return isPhone ? candidate : min(candidate, 640)
+            return PuzzleLayout.mayaWheel(width: geo.size.width, height: geo.size.height, isPhone: isPhone)
         }
     }
 

@@ -19,21 +19,18 @@ struct CelticGameView: View {
     @State private var showHelp        = false
     @State private var restoredDate: Date? = nil
     @State private var _gridWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var isLandscapeColumn = false
 
     private var difficulty: CelticDifficulty { gameState.celticCurrentDifficulty }
     private var puzzle: CelticPuzzle?         { gameState.celticCurrentPuzzle }
 
     private var cellSize: CGFloat {
         guard let p = puzzle else { return 80 }
-        // 68 px for horizontal padding + row-sum column; max cell capped at 160
-        let available = min(_gridWidth - 68, 800.0)
-        return min(160, floor(available / CGFloat(p.cols)))
+        return PuzzleLayout.celticCell(width: _gridWidth, columns: p.cols,
+                                       margins: isLandscapeColumn ? 0 : PuzzleLayout.celticMargins)
     }
 
-    /// Linear scale relative to iPhone 16 (390 pt wide), clamped 1–2.
-    private var uiScale: CGFloat {
-        min(2.0, max(1.0, _gridWidth / 390.0))
-    }
+    private var uiScale: CGFloat { PuzzleLayout.celticScale(width: _gridWidth) }
 
     var body: some View {
         GeometryReader { geo in
@@ -157,6 +154,10 @@ struct CelticGameView: View {
                 }
             }
         }
+        .onChange(of: geo.size, initial: true) { _, size in
+            isLandscapeColumn = UIDevice.current.userInterfaceIdiom == .pad && size.width > size.height
+            _gridWidth = isLandscapeColumn ? size.width * 0.68 : size.width
+        }
         } // end GeometryReader
     }
 
@@ -178,8 +179,6 @@ struct CelticGameView: View {
                 Spacer()
             }
             .frame(width: leftW)
-            .onAppear { _gridWidth = leftW }
-            .onChange(of: geo.size.width) { _, _ in _gridWidth = geo.size.width * 0.68 }
 
             Rectangle()
                 .fill(Color.celticGold.opacity(0.25))

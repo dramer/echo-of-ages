@@ -572,12 +572,9 @@ struct GlyphGridView: View {
     private var level: Level { gameState.currentLevel }
 
     private var cellSize: CGFloat {
-        let hSpacing = CGFloat(level.cols - 1) * 6
-        let vSpacing = CGFloat(level.rows - 1) * 6
-        let pad: CGFloat = 20
-        let byWidth  = (availableWidth  - hSpacing - pad) / CGFloat(level.cols)
-        let byHeight = (availableHeight - vSpacing - pad) / CGFloat(level.rows)
-        return min(byWidth, byHeight, maxCellSize)
+        PuzzleLayout.gridCell(columns: level.cols, rows: level.rows, spacing: 6,
+                              availableWidth: availableWidth, availableHeight: availableHeight,
+                              maxCell: maxCellSize)
     }
 
     var body: some View {

@@ -789,6 +789,8 @@ struct SumerianGameView: View {
                         VStack(spacing: 5) {
                             Text(glyph.rawValue)
                                 .font(.system(size: 40))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
                                 .foregroundStyle(clayDark)
                             Text(glyph.displayName)
                                 .font(EgyptFont.body(13))
