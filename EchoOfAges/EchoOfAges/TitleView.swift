@@ -20,8 +20,10 @@ struct TitleView: View {
         ZStack {
             background
 
-            // Settings gear — top-right corner
+            // Settings button — top-right corner on iPad. On iPhone the banner fills the top
+            // edge to edge, so the button sits at the bottom right, beside the footer.
             VStack {
+                if !isPadDevice { Spacer() }
                 HStack {
                     Spacer()
                     Button {
@@ -31,11 +33,12 @@ struct TitleView: View {
                               ? "speaker.wave.2.fill"
                               : "speaker.slash.fill")
                             .font(.system(size: 18))
-                            .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(0.55))
+                            .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.06).opacity(isPadDevice ? 0.55 : 0.85))
                             .padding(16)
                     }
+                    .accessibilityLabel("Settings")
                 }
-                Spacer()
+                if isPadDevice { Spacer() }
             }
 
             VStack(spacing: 0) {
@@ -320,7 +323,9 @@ struct NameEntryView: View {
                             .tracking(3)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
-                        TextField("Dr. …", text: $nameInput)
+                        TextField("Dr. …", text: $nameInput,
+                                  prompt: Text("Dr. …")
+                                      .foregroundStyle(Color(red: 0.45, green: 0.34, blue: 0.18)))
                             .font(EgyptFont.titleBold(22))
                             .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                             .tint(Color.goldDark)
@@ -354,14 +359,14 @@ struct NameEntryView: View {
                             .tracking(1.5)
                             .foregroundStyle(isValid
                                 ? Color(red: 0.96, green: 0.88, blue: 0.68)
-                                : Color(red: 0.70, green: 0.60, blue: 0.45))
+                                : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.80))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 17)
                             .background(
                                 RoundedRectangle(cornerRadius: 13)
                                     .fill(isValid
                                         ? Color(red: 0.28, green: 0.17, blue: 0.05)
-                                        : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.45))
+                                        : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.15))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 13)
                                             .stroke(Color.goldDark.opacity(isValid
