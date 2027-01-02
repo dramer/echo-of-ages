@@ -127,6 +127,9 @@ struct JournalView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
+                    // Paging keeps its old offset when the width changes, which leaves the page
+                    // off-centre after iPhone Duo opens. A new pager starts in the right place.
+                    .id(Int(geo.size.width))
                     .padding(.top, 64)
                     .padding(.bottom, 60)
                 } else {
@@ -138,6 +141,9 @@ struct JournalView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
+                    // Paging keeps its old offset when the width changes, which leaves the page
+                    // off-centre after iPhone Duo opens. A new pager starts in the right place.
+                    .id(Int(geo.size.width))
                     .padding(.top, 64)
                     .padding(.bottom, 60)
                 }

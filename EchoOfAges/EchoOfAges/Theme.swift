@@ -161,6 +161,15 @@ extension View {
         })
     }
 
+    /// Centres a panel in the height it is given, and lets it scroll if it is taller.
+    func centredOrScrolling() -> some View {
+        ViewThatFits(in: .vertical) {
+            self
+            ScrollView { self }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
     /// Makes a sheet's content use the full sheet. On iPad the bottom safe area is dropped
     /// too, so the Done bar sits on the bottom edge rather than floating above it.
     func fillSheet() -> some View {
@@ -197,7 +206,11 @@ struct CompletionCard<Content: View, Buttons: View>: View {
     @ViewBuilder let content: () -> Content
     @ViewBuilder let buttons: () -> Buttons
 
-    @State private var contentHeight: CGFloat = 0
+    @State private var contentFrame: CGRect = .zero
+    @State private var visibleHeight: CGFloat = 0
+
+    /// More than the blank margin is still below the visible part.
+    private var hasMoreBelow: Bool { visibleHeight > 0 && contentFrame.maxY - visibleHeight > 24 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -206,14 +219,34 @@ struct CompletionCard<Content: View, Buttons: View>: View {
                     .padding(24)
                     .frame(maxWidth: .infinity)
                     .background(GeometryReader { g in
-                        let height = g.size.height
+                        let frame = g.frame(in: .named("completionCard"))
                         Color.clear
-                            .onAppear { contentHeight = height }
-                            .onChange(of: height) { _, new in contentHeight = new }
+                            .onAppear { contentFrame = frame }
+                            .onChange(of: frame) { _, new in contentFrame = new }
                     })
             }
+            .coordinateSpace(name: "completionCard")
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: contentHeight > 0 ? contentHeight : .infinity)
+            .frame(maxHeight: contentFrame.height > 0 ? contentFrame.height : .infinity)
+            .background(GeometryReader { g in
+                let height = g.size.height
+                Color.clear
+                    .onAppear { visibleHeight = height }
+                    .onChange(of: height) { _, new in visibleHeight = new }
+            })
+            .overlay(alignment: .bottom) {
+                if hasMoreBelow {
+                    LinearGradient(colors: [fill.opacity(0), fill], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 56)
+                        .overlay(alignment: .bottom) {
+                            Image(systemName: "chevron.compact.down")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(Color.papyrus)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
 
             VStack(spacing: 10) { buttons() }
                 .frame(maxWidth: 420)
@@ -268,6 +301,8 @@ struct StoneButton: View {
                 .font(.system(size: 15, weight: .semibold))
             Text(title)
                 .font(EgyptFont.title(15))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .foregroundColor(style == .gold ? .stoneDark : .goldMid)
         .padding(.vertical, 13)

@@ -15,6 +15,13 @@ struct TitleView: View {
     @State private var glowPulse = false
     @State private var showNameEntry = false
     @State private var showSettings = false
+    @State private var availableHeight: CGFloat = .infinity
+
+    /// Shrinks the text and diary picture on short iPhones, so that nothing is cut off
+    /// and the banner keeps a fair share of the height.
+    private var fit: CGFloat {
+        isPadDevice || availableHeight >= 770 ? 1 : max(0.7, availableHeight / 840)
+    }
 
     var body: some View {
         ZStack {
@@ -57,7 +64,9 @@ struct TitleView: View {
 
                 // Hieroglyph row
                 Text("𓂀 𓅓 𓈖 𓃭 𓇯 𓀭")
-                    .font(.system(size: 34))
+                    .font(.system(size: 34 * fit))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color(red: 0.22, green: 0.13, blue: 0.04).opacity(0.80))
                     .tracking(10)
 
@@ -66,15 +75,17 @@ struct TitleView: View {
                 // Text
                 VStack(spacing: 16) {
                     Text("An Ancient Hieroglyph Deduction Puzzle")
-                        .font(EgyptFont.bodyItalic(30))
+                        .font(EgyptFont.bodyItalic(30 * fit))
                         .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Text("\"In the beginning was the Word,\nand the Word was carved in stone.\"")
-                        .font(EgyptFont.bodyItalic(26))
+                        .font(EgyptFont.bodyItalic(26 * fit))
                         .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03).opacity(0.70))
                         .multilineTextAlignment(.center)
                         .lineSpacing(7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer()
@@ -91,9 +102,9 @@ struct TitleView: View {
                                 Image("diary")
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(height: 140)
+                                    .frame(height: 140 * fit)
                                 Text("Open the Journal")
-                                    .font(EgyptFont.bodyItalic(24))
+                                    .font(EgyptFont.bodyItalic(24 * fit))
                                     .foregroundStyle(Color(red: 0.22, green: 0.14, blue: 0.05).opacity(0.85))
                                     .multilineTextAlignment(.center)
                                     .lineLimit(2)
@@ -146,9 +157,9 @@ struct TitleView: View {
                                 Image("diary")
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(height: 140)
+                                    .frame(height: 140 * fit)
                                 Text("Read the Field Diary")
-                                    .font(EgyptFont.bodyItalic(24))
+                                    .font(EgyptFont.bodyItalic(24 * fit))
                                     .foregroundStyle(Color(red: 0.22, green: 0.14, blue: 0.05).opacity(0.85))
                                     .multilineTextAlignment(.center)
                                     .lineLimit(2)
@@ -197,6 +208,8 @@ struct TitleView: View {
             }
             .padding(.horizontal, 24)
         }
+        .frame(minHeight: 0, maxHeight: .infinity)   // The height on offer, even if the content is taller
+        .trackGlobalFrame { availableHeight = $0.height }
         .onAppear {
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                 glowPulse = true
@@ -288,7 +301,7 @@ struct NameEntryView: View {
             VStack(spacing: 0) {
                 Spacer()
 
-                VStack(spacing: 28) {
+                VStack(spacing: isTyping ? 14 : 28) {
                     // Icon
                     // Hidden while typing: the keyboard leaves no room for it
                     if !isTyping {
@@ -306,6 +319,9 @@ struct NameEntryView: View {
                             .foregroundStyle(Color(red: 0.18, green: 0.11, blue: 0.03))
                             .multilineTextAlignment(.center)
                             .tracking(1)
+                            .lineLimit(isTyping ? 1 : nil)
+                            .minimumScaleFactor(isTyping ? 0.5 : 1)
+                            .fixedSize(horizontal: false, vertical: true)
 
                         Text("Before the expedition begins,\nwhat shall we call you?")
                             .font(EgyptFont.bodyItalic(19))
@@ -357,6 +373,9 @@ struct NameEntryView: View {
                         Text("Begin the Expedition")
                             .font(EgyptFont.titleBold(20))
                             .tracking(1.5)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 16)
                             .foregroundStyle(isValid
                                 ? Color(red: 0.96, green: 0.88, blue: 0.68)
                                 : Color(red: 0.28, green: 0.17, blue: 0.05).opacity(0.80))

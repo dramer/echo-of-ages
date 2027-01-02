@@ -31,10 +31,6 @@ struct GameView: View {
     @State private var gridFrame:    CGRect = .zero
     @State private var decipherFrame: CGRect = .zero
 
-    private var isPadLandscape: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad
-    }
-
     // MARK: iPad landscape — two-panel layout
 
     @ViewBuilder
@@ -47,7 +43,7 @@ struct GameView: View {
 
                 HStack(spacing: 0) {
                     // LEFT PANEL — grid gets as much space as possible
-                    let leftWidth  = geo.size.width * 0.68
+                    let leftWidth  = PuzzleLayout.boardColumn(width: geo.size.width)
                     let gridHeight = geo.size.height - 60   // minus header
                     ZStack {
                         GlyphGridView(availableWidth: leftWidth - 16,
@@ -65,30 +61,27 @@ struct GameView: View {
                         .frame(maxHeight: .infinity)
 
                     // RIGHT PANEL — controls, vertically centred
-                    VStack {
-                        Spacer()
-                        VStack(spacing: 16) {
-                            levelTitle
+                    VStack(spacing: 16) {
+                        levelTitle
 
-                            VStack(spacing: 12) {
-                                palette
-                                    .trackGlobalFrame { paletteFrame = $0 }
-                                actionRow
-                                    .trackGlobalFrame { decipherFrame = rightHalf(of: $0) }
-                            }
-                            .padding(14)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Color.stoneMid.opacity(0.35))
-                                    .overlay(RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color.goldDark.opacity(0.35), lineWidth: 1))
-                            )
-
-                            secondaryRow
+                        VStack(spacing: 12) {
+                            palette
+                                .trackGlobalFrame { paletteFrame = $0 }
+                            actionRow
+                                .trackGlobalFrame { decipherFrame = rightHalf(of: $0) }
                         }
-                        .padding(.horizontal, 16)
-                        Spacer()
+                        .padding(14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.stoneMid.opacity(0.35))
+                                .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Color.goldDark.opacity(0.35), lineWidth: 1))
+                        )
+
+                        secondaryRow
                     }
+                    .padding(.horizontal, 16)
+                    .centredOrScrolling()
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -150,7 +143,7 @@ struct GameView: View {
 
     var body: some View {
         GeometryReader { geo in
-            if isPadLandscape && geo.size.width > geo.size.height {
+            if PuzzleLayout.isSideBySide(geo.size) {
                 iPadLandscapeBody(geo: geo)
             } else {
             ZStack {
@@ -290,7 +283,7 @@ struct GameView: View {
                 .foregroundStyle(Color.goldBright)
                 .tracking(1)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.6)
 
             Spacer()
 
@@ -320,6 +313,7 @@ struct GameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 

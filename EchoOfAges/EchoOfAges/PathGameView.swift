@@ -34,7 +34,7 @@ struct PathGameView: View {
             ZStack {
                 norseBackground
 
-                if geo.size.width > geo.size.height && UIDevice.current.userInterfaceIdiom == .pad {
+                if PuzzleLayout.isSideBySide(geo.size) {
                     landscapeLayout(geo: geo)
                 } else {
                     portraitLayout(geo: geo)
@@ -153,7 +153,7 @@ struct PathGameView: View {
 
     @ViewBuilder
     private func landscapeLayout(geo: GeometryProxy) -> some View {
-        let leftW      = geo.size.width * 0.68
+        let leftW      = PuzzleLayout.boardColumn(width: geo.size.width)
         let rightW     = geo.size.width - leftW
         let barH:  CGFloat = 48
         let gridAvailW = leftW - 28
@@ -176,15 +176,12 @@ struct PathGameView: View {
                     .frame(width: 1)
                     .padding(.vertical, 16)
 
-                VStack {
-                    Spacer()
-                    VStack(spacing: 12) {
-                        levelTitle
-                        norseBottomCard
-                    }
-                    .padding(.horizontal, 14)
-                    Spacer()
+                VStack(spacing: 12) {
+                    levelTitle
+                    norseBottomCard
                 }
+                .padding(.horizontal, 14)
+                .centredOrScrolling()
                 .frame(width: rightW)
             }
         }
@@ -242,6 +239,7 @@ struct PathGameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 

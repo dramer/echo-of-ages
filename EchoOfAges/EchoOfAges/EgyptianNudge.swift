@@ -68,8 +68,12 @@ struct EgyptianNudge: View {
     }
 
     var body: some View {
+        // The outer reader keeps the safe area, which the full-screen one gives up
+        GeometryReader { safe in
         GeometryReader { geo in
-            let screen = geo.size
+            // iPhone Duo keeps its clock on the right, over the full height
+            let clock  = safe.safeAreaInsets.trailing
+            let screen = CGSize(width: geo.size.width - clock, height: geo.size.height)
 
             ZStack {
                 // 1 — Subtle vignette (no hard dim — puzzle stays fully readable)
@@ -99,12 +103,13 @@ struct EgyptianNudge: View {
                         }
                     }
                     .padding(.top, 104)   // below the header, clear of its "?" button
-                    .padding(.trailing, 16)
+                    .padding(.trailing, 16 + clock)
                     Spacer()
                 }
             }
         }
         .ignoresSafeArea()
+        }
         .onAppear {
             observedGridHash = gridHash()
             startRipple()

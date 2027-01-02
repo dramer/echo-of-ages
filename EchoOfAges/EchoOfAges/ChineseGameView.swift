@@ -60,9 +60,9 @@ struct ChineseGameView: View {
         ZStack {
             Color.papyrus.ignoresSafeArea()
 
-            let isPadLandscape = UIDevice.current.userInterfaceIdiom == .pad && geo.size.width > geo.size.height
+            let isSideBySide = PuzzleLayout.isSideBySide(geo.size)
 
-            if isPadLandscape {
+            if isSideBySide {
                 chineseIPadLandscapeBody(geo: geo)
             } else {
             VStack(spacing: 0) {
@@ -200,7 +200,7 @@ struct ChineseGameView: View {
 
     @ViewBuilder
     private func chineseIPadLandscapeBody(geo: GeometryProxy) -> some View {
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         let cs = computedCellSize(forWidth: leftW - 36)
 
         VStack(spacing: 0) {
@@ -223,26 +223,27 @@ struct ChineseGameView: View {
 
                 // Right: header, palette, actions, inscriptions — centred
                 // Palette + actions stay outside any ScrollView to preserve drag gestures
-                VStack {
-                    Spacer()
-                    VStack(spacing: 14) {
+                VStack(spacing: 14) {
+                    // Only the story text may scroll on a short screen
+                    ViewThatFits(in: .vertical) {
                         levelHeader
-                        VStack(spacing: 12) {
-                            piecesPalette
-                            actionRow
-                        }
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.stoneMid.opacity(0.20))
-                                .overlay(RoundedRectangle(cornerRadius: 12)
-                                    .stroke(vermillion.opacity(0.30), lineWidth: 1))
-                        )
-                        inscriptionsSection
+                        ScrollView { levelHeader }
                     }
-                    .padding(.horizontal, 16)
-                    Spacer()
+                    VStack(spacing: 12) {
+                        piecesPalette
+                        actionRow
+                    }
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.stoneMid.opacity(0.20))
+                            .overlay(RoundedRectangle(cornerRadius: 12)
+                                .stroke(vermillion.opacity(0.30), lineWidth: 1))
+                    )
+                    inscriptionsSection
                 }
+                .padding(.horizontal, 16)
+                .frame(maxHeight: .infinity)
                 .frame(width: geo.size.width - leftW - 1)
             }
         }
@@ -300,6 +301,7 @@ struct ChineseGameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 

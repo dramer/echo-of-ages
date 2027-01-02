@@ -182,7 +182,7 @@ struct MayanWheelView: View {
 
     @ViewBuilder
     private func mainContent(geo: GeometryProxy) -> some View {
-        if geo.size.width > geo.size.height && UIDevice.current.userInterfaceIdiom == .pad {
+        if PuzzleLayout.isSideBySide(geo.size) {
             landscapeContent(geo)
         } else {
             portraitContent(geo)
@@ -205,7 +205,7 @@ struct MayanWheelView: View {
 
     private func landscapeContent(_ geo: GeometryProxy) -> some View {
         let cSize = wheelCanvasSize(geo: geo, isLandscape: true)
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         return HStack(alignment: .top, spacing: 0) {
             // Left column: wheel only, vertically centred
             wheelCanvas(cSize)
@@ -218,16 +218,13 @@ struct MayanWheelView: View {
                 .padding(.vertical, 16)
 
             // Right column: controls vertically centred
-            VStack {
-                Spacer()
-                VStack(spacing: 14) {
-                    levelHeader
-                    mayanWheelPaletteBox
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                Spacer()
+            VStack(spacing: 14) {
+                levelHeader
+                mayanWheelPaletteBox
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .centredOrScrolling()
         }
     }
 
@@ -248,10 +245,7 @@ struct MayanWheelView: View {
 
     private func wheelCanvasSize(geo: GeometryProxy, isLandscape: Bool) -> CGFloat {
         if isLandscape {
-            // Wheel takes 68% of width; must also fit within the available height
-            let leftColW = geo.size.width * 0.68 - 48
-            let availH   = geo.size.height - 36
-            return min(leftColW, availH, 600)
+            return PuzzleLayout.mayaColumnWheel(geo.size)
         } else {
             return PuzzleLayout.mayaTurningWheel(width: geo.size.width)
         }
@@ -309,6 +303,7 @@ struct MayanWheelView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 

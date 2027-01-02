@@ -567,7 +567,7 @@ struct ManduTabletView: View {
                     }
                 } else {
                     revealContent
-                        .padding(.top, geo.size.height * 0.38)
+                        .padding(.top, wordsTop(geo))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -595,6 +595,18 @@ struct ManduTabletView: View {
         // stray tap can't lose the ending.
         .contentShape(Rectangle())
         .onTapGesture { finishReveal() }
+    }
+
+    /// Where the words start in portrait: below the medallions in the tree's branches, which
+    /// end 39.5% of the way down the picture. A squat screen shows the picture larger, so
+    /// they reach further down it.
+    private func wordsTop(_ geo: GeometryProxy) -> CGFloat {
+        let insets = geo.safeAreaInsets
+        let screen = CGSize(width: geo.size.width + insets.leading + insets.trailing,
+                            height: geo.size.height + insets.top + insets.bottom)
+        let pictureHeight = max(screen.height, screen.width * 1.5)
+        let medallionsEnd = pictureHeight * 0.395 - (pictureHeight - screen.height) / 2
+        return max(geo.size.height * 0.38, medallionsEnd - insets.top + 8)
     }
 
     private var treeImage: some View {

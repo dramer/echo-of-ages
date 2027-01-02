@@ -68,9 +68,9 @@ struct SumerianGameView: View {
         ZStack {
             clayBackground.ignoresSafeArea()
 
-            let isPadLandscape = UIDevice.current.userInterfaceIdiom == .pad && geo.size.width > geo.size.height
+            let isSideBySide = PuzzleLayout.isSideBySide(geo.size)
 
-            if isPadLandscape {
+            if isSideBySide {
                 VStack(spacing: 0) {
                     headerBar
                     sumerianIPadLandscapeContent(geo: geo)
@@ -192,21 +192,18 @@ struct SumerianGameView: View {
     // MARK: iPad Landscape Layout
 
     private func sumerianIPadLandscapeContent(geo: GeometryProxy) -> some View {
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         return HStack(spacing: 0) {
             // Left: main tablet puzzle, vertically centred
-            VStack {
-                Spacer()
-                VStack(spacing: 16) {
-                    tabletSection
-                    if !level.scribes.isEmpty {
-                        testimonySection
-                    }
+            VStack(spacing: 16) {
+                tabletSection
+                if !level.scribes.isEmpty {
+                    testimonySection
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                Spacer()
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .centredOrScrolling()
             .frame(width: leftW)
 
             Rectangle()
@@ -215,26 +212,23 @@ struct SumerianGameView: View {
                 .padding(.vertical, 16)
 
             // Right: level info + controls, vertically centred
-            VStack {
-                Spacer()
-                VStack(spacing: 14) {
-                    levelHeader
-                    VStack(spacing: 12) {
-                        palette
-                        actionRow
-                    }
-                    .padding(14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(red: 0.72, green: 0.54, blue: 0.34).opacity(0.18))
-                            .overlay(RoundedRectangle(cornerRadius: 12)
-                                .stroke(clayDark.opacity(0.30), lineWidth: 1))
-                    )
-                    inscriptionsSection
+            VStack(spacing: 14) {
+                levelHeader
+                VStack(spacing: 12) {
+                    palette
+                    actionRow
                 }
-                .padding(.horizontal, 16)
-                Spacer()
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color(red: 0.72, green: 0.54, blue: 0.34).opacity(0.18))
+                        .overlay(RoundedRectangle(cornerRadius: 12)
+                            .stroke(clayDark.opacity(0.30), lineWidth: 1))
+                )
+                inscriptionsSection
             }
+            .padding(.horizontal, 16)
+            .centredOrScrolling()
         }
     }
 

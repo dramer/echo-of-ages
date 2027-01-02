@@ -136,7 +136,7 @@ struct MayanGameView: View {
 
     @ViewBuilder
     private func staticMainContent(geo: GeometryProxy) -> some View {
-        if geo.size.width > geo.size.height && UIDevice.current.userInterfaceIdiom == .pad {
+        if PuzzleLayout.isSideBySide(geo.size) {
             staticLandscapeContent(geo)
         } else {
             staticPortraitContent(geo)
@@ -158,7 +158,7 @@ struct MayanGameView: View {
     }
 
     private func staticLandscapeContent(_ geo: GeometryProxy) -> some View {
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         return HStack(alignment: .top, spacing: 0) {
             // Left column: static wheel, centred vertically
             wheelView(geo: geo, isLandscape: true)
@@ -171,17 +171,14 @@ struct MayanGameView: View {
                 .padding(.vertical, 16)
 
             // Right column: controls vertically centred
-            VStack {
-                Spacer()
-                VStack(spacing: 14) {
-                    levelHeader
-                    mayanPaletteBox
-                    inscriptionsSection
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                Spacer()
+            VStack(spacing: 14) {
+                levelHeader
+                mayanPaletteBox
+                inscriptionsSection
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .centredOrScrolling()
         }
     }
 
@@ -252,6 +249,7 @@ struct MayanGameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 
@@ -408,10 +406,7 @@ struct MayanGameView: View {
     private func wheelDiameter(geo: GeometryProxy, isLandscape: Bool) -> CGFloat {
         let isPhone = UIDevice.current.userInterfaceIdiom == .phone
         if isLandscape {
-            // Left column takes 68% of width; wheel must also fit in available height
-            let leftColW = geo.size.width * 0.68 - 48
-            let availH   = geo.size.height - 36
-            return min(leftColW, availH, 600)
+            return PuzzleLayout.mayaColumnWheel(geo.size)
         } else {
             return PuzzleLayout.mayaWheel(width: geo.size.width, height: geo.size.height, isPhone: isPhone)
         }

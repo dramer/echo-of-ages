@@ -10,6 +10,19 @@ import Foundation
 
 enum PuzzleLayout {
 
+    // MARK: Side by side
+
+    /// Board on the left, controls on the right: iPads in landscape and an open iPhone Duo.
+    /// Decided by the space, not the device. Other iPhones are portrait only.
+    static func isSideBySide(_ size: CGSize) -> Bool {
+        size.width > size.height && size.width >= 700
+    }
+
+    /// Width of the board's column. The controls need a larger share on a small screen.
+    static func boardColumn(width: CGFloat) -> CGFloat {
+        width * (width >= 1000 ? 0.68 : 0.58)
+    }
+
     // MARK: Egypt and Norse
 
     /// Padding around the cells, inside the board's border.
@@ -42,6 +55,11 @@ enum PuzzleLayout {
         min(width - mayaMargins, 640)
     }
 
+    /// The wheel beside its controls, within both the column and the height.
+    static func mayaColumnWheel(_ size: CGSize) -> CGFloat {
+        min(boardColumn(width: size.width) - 48, size.height - 36, 600)
+    }
+
     // MARK: Celtic
 
     static let celticSpacing: CGFloat = 3
@@ -61,6 +79,24 @@ enum PuzzleLayout {
     static func celticCell(width: CGFloat, columns: Int, margins: CGFloat) -> CGFloat {
         let extras = celticExtras(columns: columns, scale: celticScale(width: width))
         return min(160, ((width - margins - extras) / CGFloat(columns)).rounded(.down))
+    }
+
+    /// A cell in the side-by-side layout, where the whole stone must also fit the height.
+    static func celticColumnCell(_ size: CGSize, columns: Int, rows: Int) -> CGFloat {
+        let column = boardColumn(width: size.width)
+        let byHeight = (size.height - celticHeightExtras(rows: rows, scale: celticScale(width: column))) / CGFloat(rows)
+        return min(celticCell(width: column, columns: columns, margins: 0), byHeight.rounded(.down))
+    }
+
+    /// Header (50), some air (16), then the card's padding, gaps and column sums.
+    static func celticHeightExtras(rows: Int, scale: CGFloat) -> CGFloat {
+        50 + 16 + 20 + CGFloat(rows) * celticSpacing + 6 + 18 * scale
+    }
+
+    /// Text size in the controls panel. Five tree names have to fit across it.
+    static func celticPanelScale(width: CGFloat) -> CGFloat {
+        let panel = width - boardColumn(width: width)
+        return min(2, max(1, (panel - 84) / 170))
     }
 
     static func celticCardWidth(cell: CGFloat, columns: Int, scale: CGFloat) -> CGFloat {

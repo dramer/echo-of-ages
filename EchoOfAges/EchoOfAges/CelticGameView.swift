@@ -18,28 +18,35 @@ struct CelticGameView: View {
     @State private var showFieldNotes = false
     @State private var showHelp        = false
     @State private var restoredDate: Date? = nil
-    @State private var _gridWidth: CGFloat = UIScreen.main.bounds.width
-    @State private var isLandscapeColumn = false
+    @State private var screen: CGSize = UIScreen.main.bounds.size
 
     private var difficulty: CelticDifficulty { gameState.celticCurrentDifficulty }
     private var puzzle: CelticPuzzle?         { gameState.celticCurrentPuzzle }
 
     private var cellSize: CGFloat {
         guard let p = puzzle else { return 80 }
-        return PuzzleLayout.celticCell(width: _gridWidth, columns: p.cols,
-                                       margins: isLandscapeColumn ? 0 : PuzzleLayout.celticMargins)
+        if isSideBySide { return PuzzleLayout.celticColumnCell(screen, columns: p.cols, rows: p.rows) }
+        return PuzzleLayout.celticCell(width: screen.width, columns: p.cols, margins: PuzzleLayout.celticMargins)
     }
 
-    private var uiScale: CGFloat { PuzzleLayout.celticScale(width: _gridWidth) }
+    private var isSideBySide: Bool { PuzzleLayout.isSideBySide(screen) }
+
+    /// Size of the sums around the stone.
+    private var gridScale: CGFloat {
+        PuzzleLayout.celticScale(width: isSideBySide ? PuzzleLayout.boardColumn(width: screen.width) : screen.width)
+    }
+
+    /// Size of the text and palette, which sit in their own narrower panel side by side.
+    private var uiScale: CGFloat {
+        isSideBySide ? PuzzleLayout.celticPanelScale(width: screen.width) : gridScale
+    }
 
     var body: some View {
         GeometryReader { geo in
         ZStack {
             Color.celticForest.ignoresSafeArea()
 
-            let isPadLandscape = UIDevice.current.userInterfaceIdiom == .pad && geo.size.width > geo.size.height
-
-            if isPadLandscape {
+            if PuzzleLayout.isSideBySide(geo.size) {
                 VStack(spacing: 0) {
                     celticHeader
                     celticIPadLandscapeContent(geo: geo)
@@ -154,17 +161,14 @@ struct CelticGameView: View {
                 }
             }
         }
-        .onChange(of: geo.size, initial: true) { _, size in
-            isLandscapeColumn = UIDevice.current.userInterfaceIdiom == .pad && size.width > size.height
-            _gridWidth = isLandscapeColumn ? size.width * 0.68 : size.width
-        }
+        .onChange(of: geo.size, initial: true) { _, size in screen = size }
         } // end GeometryReader
     }
 
     // MARK: - iPad Landscape Layout
 
     private func celticIPadLandscapeContent(geo: GeometryProxy) -> some View {
-        let leftW = geo.size.width * 0.68
+        let leftW = PuzzleLayout.boardColumn(width: geo.size.width)
         return HStack(spacing: 0) {
             // Left: grid vertically centred
             VStack {
@@ -261,6 +265,7 @@ struct CelticGameView: View {
                         .frame(height: 0.8),
                     alignment: .bottom
                 )
+                .ignoresSafeArea(edges: .horizontal)
         )
     }
 
@@ -364,9 +369,9 @@ struct CelticGameView: View {
                     }
                     // Row sum
                     Text("\(p.rowSums[r])")
-                        .font(.system(size: 14 * uiScale, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 14 * gridScale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color.celticGold.opacity(0.85))
-                        .frame(width: 32 * uiScale, alignment: .leading)
+                        .frame(width: 32 * gridScale, alignment: .leading)
                         .padding(.leading, 6)
                 }
             }
@@ -375,11 +380,11 @@ struct CelticGameView: View {
             HStack(spacing: 3) {
                 ForEach(0..<p.cols, id: \.self) { c in
                     Text("\(p.colSums[c])")
-                        .font(.system(size: 14 * uiScale, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 14 * gridScale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color.celticGold.opacity(0.85))
                         .frame(width: cellSize, alignment: .center)
                 }
-                Spacer().frame(width: 38 * uiScale)   // align with row-sum column
+                Spacer().frame(width: 38 * gridScale)   // align with row-sum column
             }
             .padding(.top, 6)
         }
@@ -486,6 +491,8 @@ struct CelticGameView: View {
                     .foregroundStyle(isArmed ? Color.celticGold : Color.celticInk)
                 Text(glyph.treeName)
                     .font(.system(size: 10 * uiScale))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(isArmed ? Color.celticGold.opacity(0.8) : Color.celticInk.opacity(0.55))
             }
             .frame(maxWidth: .infinity)
@@ -543,7 +550,7 @@ struct CelticGameView: View {
                 StoneButton(title: "Decipher", icon: "checkmark.seal")
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, isSideBySide && uiScale < 2 ? 0 : 16)  // The smaller panel needs the width
     }
 
     // MARK: - Help Dialog

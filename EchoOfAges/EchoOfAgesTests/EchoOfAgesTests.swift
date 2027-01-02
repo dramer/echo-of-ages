@@ -408,11 +408,16 @@ struct DecipherTests {
 /// Every board must fit inside its screen's margins. Widths and heights are in points.
 struct PuzzleLayoutTests {
 
+    /// Inside the safe area. iPhone Duo keeps about 84 pt on the right for the clock.
     static let screens: [(width: CGFloat, height: CGFloat)] = [
-        (375, 667), (390, 844), (402, 874), (440, 956),      // iPhone SE to Pro Max
-        (466, 678), (678, 466),                              // iPhone Duo, outer display
-        (626, 890), (669, 951), (890, 626), (951, 669)       // iPhone Duo, inner display
+        (375, 647), (390, 763), (402, 778), (440, 860),      // iPhone SE to Pro Max
+        (382, 657)                                           // iPhone Duo, closed
     ]
+
+    /// iPhone Duo open, then iPad mini, 11-inch and 13-inch in landscape.
+    static let wideScreens = [CGSize(width: 867, height: 648), CGSize(width: 1133, height: 700),
+                              CGSize(width: 1210, height: 790), CGSize(width: 1366, height: 980),
+                              CGSize(width: 1376, height: 988)]
 
     @Test(arguments: screens)
     func boardsFitOnIPhone(width: CGFloat, height: CGFloat) {
@@ -440,19 +445,36 @@ struct PuzzleLayoutTests {
         }
     }
 
-    /// The landscape column is 68% of the screen.
-    @Test(arguments: [CGFloat(1133), 1180, 1210, 1366, 1376])
-    func boardsFitTheIPadLandscapeColumn(width: CGFloat) {
-        let column = width * 0.68
+    @Test(arguments: screens)
+    func phonesInPortraitStackTheControls(width: CGFloat, height: CGFloat) {
+        #expect(!PuzzleLayout.isSideBySide(CGSize(width: width, height: height)))
+    }
+
+    @Test(arguments: wideScreens)
+    func boardsFitTheColumnBesideTheControls(screen: CGSize) {
+        #expect(PuzzleLayout.isSideBySide(screen))
+        let column = PuzzleLayout.boardColumn(width: screen.width)
+        let panel  = screen.width - column - 1
+        let isLarge = screen.width >= 1366
         for stone in CelticDifficulty.all {
-            let cell = PuzzleLayout.celticCell(width: column, columns: stone.cols, margins: 0)
-            #expect(PuzzleLayout.celticCardWidth(cell: cell, columns: stone.cols,
-                                                 scale: PuzzleLayout.celticScale(width: column)) <= column)
-            if width >= 1366 { #expect(cell == 160) }   // Full size on the 13-inch iPad
+            let cell  = PuzzleLayout.celticColumnCell(screen, columns: stone.cols, rows: stone.rows)
+            let scale = PuzzleLayout.celticScale(width: column)
+            #expect(cell >= 60)
+            #expect(PuzzleLayout.celticCardWidth(cell: cell, columns: stone.cols, scale: scale) <= column)
+            #expect(CGFloat(stone.rows) * cell
+                    + PuzzleLayout.celticHeightExtras(rows: stone.rows, scale: scale) <= screen.height)
+            if isLarge { #expect(cell == 160) }   // The 13-inch screens are in the App Store pictures
         }
+        if isLarge { #expect(PuzzleLayout.celticPanelScale(width: screen.width) == 2) }
         for tray in ChineseBoxLevel.allLevels {
             let cell = PuzzleLayout.chineseCell(width: column - 36, columns: tray.cols)
-            #expect(CGFloat(tray.cols) * cell == 560)
+            #expect(CGFloat(tray.cols) * cell + PuzzleLayout.chineseFrame <= column - 36 + 0.01)
+            #expect(CGFloat(tray.rows) * cell + PuzzleLayout.chineseFrame + 50 <= screen.height)
+            if screen.width >= 1000 { #expect(CGFloat(tray.cols) * cell == 560) }
         }
+        #expect(panel - 92 >= 267)   // Six small Chinese pieces in one row
+        let wheel = PuzzleLayout.mayaColumnWheel(screen)
+        #expect(wheel + 28 <= column)
+        if isLarge { #expect(wheel == 600) }
     }
 }
