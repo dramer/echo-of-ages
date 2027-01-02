@@ -189,6 +189,31 @@ struct CelticPuzzleTests {
             #expect(p.isSolved(p.solution.map { $0.map { OghamGlyph.from(value: $0) } }))
         }
     }
+
+    /// Dull stones are common on the small boards, so this needs many of them to mean anything.
+    @Test(arguments: [(1, 2000), (2, 300), (3, 50), (4, 50), (5, 50)])
+    func noStoneArrivesSolved(id: Int, count: Int) throws {
+        let difficulty = try #require(CelticDifficulty.all.first { $0.id == id })
+        for _ in 0..<count {
+            let p = CelticGenerator.generate(difficulty: difficulty)
+            let blanks = p.solution.indices.flatMap { r in
+                (0..<p.cols).filter { p.isCanonical(col: $0) && !p.fixedCells.contains(CelticCellCoord(row: r, col: $0)) }
+            }.count
+            #expect(blanks >= difficulty.targetBlanks * 6 / 10)
+        }
+    }
+
+    /// With no tries left, the generator still leaves a mark to work out, and one answer.
+    @Test(arguments: CelticDifficulty.all.map(\.id))
+    func lastResortStoneStillHasAPuzzle(id: Int) throws {
+        let difficulty = try #require(CelticDifficulty.all.first { $0.id == id })
+        for _ in 0..<50 {
+            let p = CelticGenerator.generate(difficulty: difficulty, tries: 0)
+            #expect(p.fixedCells.count < p.rows * p.cols)
+            #expect(CelticGenerator.countSolutions(rows: p.rows, cols: p.cols, rowSums: p.rowSums, colSums: p.colSums,
+                                                   givenValues: p.fixedValues, mechanic: p.mechanic) == 1)
+        }
+    }
 }
 
 // MARK: - Chinese
