@@ -908,6 +908,7 @@ struct SumerianGameView: View {
                         .font(EgyptFont.bodyItalic(17))
                         .foregroundStyle(parchment)
                 }
+                .multilineTextAlignment(.center)
 
                 WinnerScene(imageName: "sumerian_final",
                             completedLevelIndex: gameState.sumerianCurrentLevelIndex)

@@ -867,6 +867,7 @@ struct MayanWheelView: View {
                         .font(EgyptFont.bodyItalic(17))
                         .foregroundStyle(Color.papyrus)
                 }
+                .multilineTextAlignment(.center)
 
                 WinnerScene(imageName: "maya_final",
                             completedLevelIndex: gameState.mayanCurrentLevelIndex)

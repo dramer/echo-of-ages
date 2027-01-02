@@ -548,6 +548,7 @@ struct PathGameView: View {
                             .font(EgyptFont.bodyItalic(17))
                             .foregroundStyle(accentBlue.opacity(0.8))
                     }
+                    .multilineTextAlignment(.center)
 
                     // Winner image
                     WinnerScene(imageName: "norse_final",

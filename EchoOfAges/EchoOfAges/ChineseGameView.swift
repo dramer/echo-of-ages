@@ -948,6 +948,7 @@ struct ChineseGameView: View {
                         .font(EgyptFont.bodyItalic(17))
                         .foregroundStyle(Color.goldBright.opacity(0.75))
                 }
+                .multilineTextAlignment(.center)
 
                 WinnerScene(imageName: "chinese_final",
                             completedLevelIndex: gameState.chineseCurrentLevelIndex)

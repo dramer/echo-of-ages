@@ -627,6 +627,8 @@ struct CelticGameView: View {
             VStack(spacing: 20) {
                 Text("ᚁ ᚂ ᚃ ᚄ ᚅ")
                     .font(.system(size: 48))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color.celticGold)
                     .shadow(color: Color.celticGold.opacity(0.55), radius: 14, x: 0, y: 0)
 
@@ -639,6 +641,7 @@ struct CelticGameView: View {
                         .font(EgyptFont.bodyItalic(17))
                         .foregroundStyle(Color.celticGold.opacity(0.75))
                 }
+                .multilineTextAlignment(.center)
 
                 WinnerScene(imageName: "celtic_final",
                             completedLevelIndex: gameState.celticCurrentLevelIndex)
